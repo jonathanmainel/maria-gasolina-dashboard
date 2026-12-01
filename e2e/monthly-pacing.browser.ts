@@ -87,7 +87,7 @@ test("comparison references are rendered across views and only MTD renders pacin
   await expect(pacing(page, "Verba de mídia")).toContainText(`Acima do ritmo · projeção ${cash(11780)}`);
   await expect(pacing(page, "Verba de mídia")).toContainText("5% da meta");
   await expect(pacing(page, "Leads · Places").locator(".pacing-values b")).toHaveText("8,25");
-  await expect(page.getByRole("link").filter({ has: page.getByRole("heading", { name: "Places", exact: true }) }).locator(".front-main strong")).toHaveText("8,25");
+  await expect(page.getByText("Período insuficiente para análise de tendências")).toBeVisible();
   await expect(pacing(page, "Leads · Expansão").locator(".pacing-values b")).toHaveText("1,5");
   await expect(pacing(page, "Posts publicados")).toContainText("0% da meta");
   await expect(pacing(page, "Stories publicados")).toContainText("Aguardando preenchimento manual.");
@@ -103,7 +103,7 @@ test("comparison references are rendered across views and only MTD renders pacin
   await expect(page.locator(".period-comparison-reference")).toHaveCount(0);
   await expect(spend.locator(".kpi-spark")).toBeVisible();
   await expect(page.getByText("Hoje é parcial e pode sofrer alterações.", { exact: true })).toBeVisible();
-  await expect(page.getByText("metade recente vs. anterior").first()).toBeVisible();
+  await expect(page.getByText("Período insuficiente para análise de tendências")).toBeVisible();
   await expect(pacing(page, "Verba de mídia")).toContainText(cash(11780));
 
   await page.getByRole("button", { name: "Site", exact: true }).click();

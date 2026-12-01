@@ -77,7 +77,7 @@ test("consolida Places uma vez e mantém a comparação ao editar o período", a
   const { reads } = await serveAudit(context, baseURL);
   await page.clock.setFixedTime(new Date("2026-11-30T18:00:00Z"));
   await page.goto(url);
-  await expect(page.getByRole("heading", { name: "Places", exact: true })).toBeVisible();
+  await expect(page.getByText("Dados insuficientes para calcular tendências no período selecionado.")).toBeVisible();
   await page.getByText("Campanhas de Places", { exact: true }).click();
   const campaign = page.getByRole("row").filter({ hasText: currentCampaignName });
   await expect(campaign).toHaveCount(1);

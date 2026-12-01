@@ -1,8 +1,9 @@
-import { AlertTriangle, ArrowRight, BadgeDollarSign, FileSignature, PiggyBank, Target, UserPlus, Wallet, Zap } from "lucide-react";
+import { AlertTriangle, BadgeDollarSign, FileSignature, PiggyBank, Target, UserPlus, Wallet, Zap } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { AnimatedNumber, BarList, ChartTip, Delta, Kpi, Panel, Segmented, Sparkline, useTilt } from "../components/ui/primitives";
-import { ComparisonReference, usePeriodComparison } from "../components/ui/period-comparison";
+import { AnimatedNumber, BarList, ChartTip, Delta, Kpi, Panel, Segmented } from "../components/ui/primitives";
+import { ComparisonReference } from "../components/ui/period-comparison";
+import { PeriodTrends } from "../components/PeriodTrends";
 import { MonthlyPacing } from "../components/MonthlyPacing";
 import type { PaidPacingState } from "../lib/use-paid-pacing-coverage";
 import { CampaignTable } from "../components/CampaignTable";
@@ -11,13 +12,12 @@ import { NetworkHero } from "../components/NetworkHero";
 import { isDemoMode } from "../lib/api";
 import { compact, conversionCount, integer, money, percent, shortDate } from "../lib/format";
 import { byChannel, dailySeries, totals } from "../lib/metrics";
-import { frontMeta, useChartColors, type DashboardData } from "../lib/use-dashboard";
+import { useChartColors, type DashboardData } from "../lib/use-dashboard";
 import type { AppView, DateRange } from "../types";
 
-export function ExecutiveView({ data, range, onNavigate, showMonthlyPacing = true, pacing }: { data: DashboardData; range: DateRange; onNavigate: (v: AppView) => void; showMonthlyPacing?: boolean; pacing?: PaidPacingState }) {
+export function ExecutiveView({ data, range, today, onNavigate, showMonthlyPacing = true, pacing }: { data: DashboardData; range: DateRange; today: string; onNavigate: (v: AppView) => void; showMonthlyPacing?: boolean; pacing?: PaidPacingState }) {
   const colors = useChartColors();
   const [metric, setMetric] = useState<"leads" | "spend" | "cpl">("leads");
-  const organicTilt = useTilt<HTMLElement>(6);
   const { all, franchise, places, instagram, facebook } = data;
   const placesTable = useRef<HTMLDetailsElement>(null);
   const series = useMemo(() => dailySeries(data.current), [data.current]);
@@ -49,21 +49,6 @@ export function ExecutiveView({ data, range, onNavigate, showMonthlyPacing = tru
     name: "Orgânico (DMs + perfil)", value: instagram.current.dms + facebook.current.dms,
     color: colors.violet, hint: "sem custo de mídia",
   });
-
-  // Tendências: metade recente do período contra a metade anterior, para enxergar
-  // evolução ou regressão sem esperar a virada do período de comparação completo.
-  const split = (values: number[]) => {
-    const half = Math.floor(values.length / 2);
-    return [values.slice(0, half), values.slice(half)] as const;
-  };
-  const sum = (a: number[]) => a.length ? a.reduce((s, v) => s + v, 0) : null;
-  const costPerLead = (spend: number[], leads: number[]) => {
-    const totalLeads = sum(leads);
-    return totalLeads ? (sum(spend) ?? 0) / totalLeads : null;
-  };
-  const [spendA, spendB] = split(sparkSpend);
-  const [leadsA, leadsB] = split(sparkLeads);
-  const [followA, followB] = split(orgSpark);
 
   // Vendas. Dois blocos de natureza diferente, que o dashboard não mistura:
   // o resultado do período (contratos e receita, informados) e a foto do kanban
@@ -105,41 +90,15 @@ export function ExecutiveView({ data, range, onNavigate, showMonthlyPacing = tru
         {showMonthlyPacing && <MonthlyPacing data={data} range={range} pacing={pacing} />}
       </div>
 
-      <div className="section-title" style={{ marginTop: 22 }}>
-        <div><h2>Tendências</h2><p>Metade recente do período contra a metade anterior — evolução ou regressão de cada indicador, sem esperar o fim do mês.</p></div>
-      </div>
-      {/* Só indicadores com série diária real. Contratos e receita saíram daqui:
-          são um número único do período informado, sem histórico mensal no CRM
-          para comparar — a série anterior vinha de leads × taxa do funil. */}
-      <div className="grid grid-4">
-        <Kpi label="Investimento" comparison="internal" value={sum(spendB)} previous={sum(spendA)} format={money} accent="red" icon={<Wallet size={15} />} spark={sparkSpend} foot="metade recente vs. anterior" lowerIsBetter />
-        <Kpi label="Leads" comparison="internal" value={sum(leadsB)} previous={sum(leadsA)} format={conversionCount} accent="gold" icon={<Target size={15} />} spark={sparkLeads} foot="metade recente vs. anterior" />
-        <Kpi label="Custo por lead" comparison="internal" value={costPerLead(spendB, leadsB)} previous={costPerLead(spendA, leadsA)} format={money} accent="green" icon={<Zap size={15} />} spark={sparkCpl} foot="metade recente vs. anterior" lowerIsBetter />
-        <Kpi label="Novos seguidores" comparison="internal" value={organicAvailable ? sum(followB) : null} previous={organicAvailable ? sum(followA) : null} format={integer} accent="violet" icon={<UserPlus size={15} />} spark={orgSpark} hideDelta={!organicAvailable} foot={organicAvailable ? "metade recente vs. anterior" : "Integração orgânica pendente"} />
-      </div>
-
-      <div className="grid grid-3" style={{ marginTop: 14 }}>
-        <FrontCard front="franchise" totals={franchise.current} previous={franchise.prevRows?.length ? franchise.previous : null} spark={dailySeries(franchise.rows).map((d) => d.leads)} onClick={() => onNavigate("franchise")} />
-        <FrontCard front="places" totals={places.current} previous={places.prevRows?.length ? places.previous : null} spark={dailySeries(places.rows).map((d) => d.leads)} onClick={() => {
+      <PeriodTrends range={range} today={today} paidRows={data.paidRows} organicRows={data.organicRows}
+        organicAvailable={organicAvailable} onExpansion={() => onNavigate("franchise")} onOrganic={() => onNavigate("organic")}
+        onPlaces={() => {
           const table = placesTable.current;
           if (!table) return;
           table.open = true;
           table.querySelector("summary")?.focus();
           table.scrollIntoView({ block: "start" });
         }} />
-        <article ref={organicTilt.ref} onMouseMove={organicTilt.onMouseMove} onMouseLeave={organicTilt.onMouseLeave} className="front-card tilt organic" onClick={() => onNavigate("organic")} role="link" tabIndex={0}>
-          <div className="front-card-head"><h3><i />Orgânico · Instagram e Facebook</h3><ArrowRight size={18} /></div>
-          {organicAvailable ? <>
-          <div className="front-main"><strong><AnimatedNumber value={instagram.current.followers + facebook.current.followers} format={compact} /></strong><small>seguidores somados</small></div>
-          <Sparkline className="front-spark" points={orgSpark} color="#9b7bff" />
-          <div className="front-meta">
-            <div><small>Novos seguidores</small><b>{newFollowers == null ? "—" : integer(newFollowers)}</b></div>
-            <div><small>Engajamento IG</small><b>{percent(instagram.current.engagement_rate)}</b></div>
-            <div><small>DMs recebidas</small><b>{integer(instagram.current.dms + facebook.current.dms)}</b></div>
-          </div>
-          </> : <div className="empty-state" role="status">Integração orgânica pendente. Dados reais de Instagram e Facebook ainda não disponíveis.</div>}
-        </article>
-      </div>
 
       <details ref={placesTable} className="unavailable-section" style={{ marginTop: 14 }}>
         <summary><span>Campanhas de Places</span></summary>
@@ -219,24 +178,6 @@ export function ExecutiveView({ data, range, onNavigate, showMonthlyPacing = tru
       </div>
 
     </div>
-  );
-}
-
-function FrontCard({ front, totals, previous, spark, onClick }: { front: "franchise" | "places"; totals: DashboardData["franchise"]["current"]; previous: DashboardData["franchise"]["previous"] | null; spark: number[]; onClick: () => void }) {
-  const meta = front === "franchise" ? frontMeta.franchise : { label: "Places", leadWord: "leads" };
-  const tilt = useTilt<HTMLElement>(6);
-  const { enabled } = usePeriodComparison();
-  return (
-    <article ref={tilt.ref} onMouseMove={tilt.onMouseMove} onMouseLeave={tilt.onMouseLeave} className={`front-card tilt ${front === "places" ? "condominium" : front}`} onClick={onClick} role="link" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onClick()}>
-      <div className="front-card-head"><h3><i />{meta.label}</h3><ArrowRight size={18} /></div>
-      <div className="front-main"><strong><AnimatedNumber value={spark.length ? totals.leads : null} format={conversionCount} /></strong><small>{meta.leadWord} no período</small></div>
-      <Sparkline className="front-spark" points={spark} color={front === "franchise" ? "#d8443a" : "#e9ad3f"} />
-      <div className="front-meta">
-        <div><small>Investimento</small><b>{money(spark.length ? totals.spend : null)}</b></div>
-        <div><small>CPL</small><b>{money(totals.cpl)}</b></div>
-        {enabled && previous && <div><small>Leads de referência</small><b><Delta current={spark.length ? totals.leads : null} previous={previous.leads} /></b><ComparisonReference previous={previous.leads} format={conversionCount} /></div>}
-      </div>
-    </article>
   );
 }
 

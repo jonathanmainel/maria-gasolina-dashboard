@@ -60,28 +60,45 @@ export function useTilt<T extends HTMLElement>(strength = 7) {
 
 export function Delta({ current, previous, lowerIsBetter = false, suffix = "", comparison = "period" }: { current?: number | null; previous?: number | null; lowerIsBetter?: boolean; suffix?: string; comparison?: "period" | "internal" }) {
   const { enabled } = usePeriodComparison();
-  const change = delta(current, previous);
+  const change = delta(current, previous, comparison === "internal");
   if ((comparison === "period" && !enabled) || change == null) return null;
   const up = change >= 0;
   const good = lowerIsBetter ? !up : up;
   const Icon = up ? ArrowUpRight : ArrowDownRight;
-  return <span className={`delta ${good ? "up" : "down"}`}><Icon size={12} strokeWidth={2.6} />{Math.abs(change).toFixed(1).replace(".", ",")}%{suffix}</span>;
+  return <span className={`delta ${good ? "up" : "down"}`} data-flat={change === 0 || undefined}><Icon size={12} strokeWidth={2.6} />{Math.abs(change).toFixed(1).replace(".", ",")}%{suffix}</span>;
 }
 
-export function Sparkline({ points, color = "var(--gold)", className = "kpi-spark", fill = true }: { points: number[]; color?: string; className?: string; fill?: boolean }) {
+export function Sparkline({ points, color = "var(--gold)", className = "kpi-spark", fill = true }: { points: (number | null)[]; color?: string; className?: string; fill?: boolean }) {
   const w = 100; const h = 36;
-  const max = Math.max(...points, 1); const min = Math.min(...points, 0);
-  const span = max - min || 1;
-  const coords = points.map((p, i) => [points.length > 1 ? (i / (points.length - 1)) * w : 0, h - ((p - min) / span) * (h - 4) - 2]);
-  const d = coords.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
   const id = useRef(`sp${Math.random().toString(36).slice(2, 8)}`).current;
-  // Ausência de série não pode gerar um path de preenchimento sem comando M.
-  if (!points.length) return null;
+  const values = points.filter(point => point != null);
+  if (!values.length) return null;
+
+  const max = Math.max(...values, 1); const min = Math.min(...values, 0);
+  const span = max - min || 1;
+  const segments: Array<Array<{ x: number; y: number }>> = [];
+  points.forEach((point, index) => {
+    if (point == null) return;
+    if (index === 0 || points[index - 1] == null) segments.push([]);
+    const x = (index / Math.max(points.length - 1, 1)) * w;
+    const y = h - ((point - min) / span) * (h - 4) - 2;
+    segments.at(-1)!.push({ x, y });
+  });
+
   return (
     <svg className={className} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden>
       <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity=".35" /><stop offset="100%" stopColor={color} stopOpacity="0" /></linearGradient></defs>
-      {fill && <path d={`${d} L${w},${h} L0,${h} Z`} fill={`url(#${id})`} />}
-      <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      {segments.map(segment => {
+        const first = segment[0];
+        if (segment.length === 1 && points.length > 1) return <circle key={first.x} cx={first.x} cy={first.y} r="1.6" fill={color} />;
+        const last = segment[segment.length - 1];
+        const fillEnd = points.length === 1 ? w : last.x;
+        const d = segment.map(({ x, y }, index) => `${index ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+        return <g key={first.x}>
+          {fill && <path d={`${d} L${fillEnd.toFixed(1)},${h} L${first.x.toFixed(1)},${h} Z`} fill={`url(#${id})`} />}
+          <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </g>;
+      })}
     </svg>
   );
 }
@@ -95,7 +112,7 @@ interface KpiProps {
   accent?: "red" | "gold" | "green" | "violet" | "sky" | "navy";
   icon?: ReactNode;
   lowerIsBetter?: boolean;
-  spark?: number[];
+  spark?: (number | null)[];
   foot?: ReactNode;
   hideDelta?: boolean;
 }
@@ -106,9 +123,9 @@ export function Kpi({ label, value, format, previous, comparison = "period", acc
   const tilt = useTilt<HTMLElement>(6);
   const period = usePeriodComparison();
   const reference = comparison === "period" && !hideDelta && period.enabled && period.dateLabel && previous != null;
-  const hasSpark = !!spark && spark.length > 1;
+  const hasSpark = spark && spark.length > 1 && spark.some(point => point != null);
   return (
-    <article ref={tilt.ref} onMouseMove={tilt.onMouseMove} onMouseLeave={tilt.onMouseLeave} className={`kpi tilt ${accent} ${spark && spark.length > 1 ? "has-spark" : ""}`}>
+    <article ref={tilt.ref} onMouseMove={tilt.onMouseMove} onMouseLeave={tilt.onMouseLeave} className={`kpi tilt ${accent} ${hasSpark ? "has-spark" : ""}`}>
       <div className="kpi-top"><p>{label}</p>{icon && <span className="kpi-icon">{icon}</span>}</div>
       <div className="kpi-value">
         <strong style={{ "--value-length": Math.max(1, value == null ? 1 : format(value).length) } as React.CSSProperties}><AnimatedNumber value={value} format={format} /></strong>

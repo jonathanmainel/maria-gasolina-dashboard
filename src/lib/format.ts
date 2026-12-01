@@ -22,11 +22,13 @@ export const percent = (value: number | null | undefined) =>
 export const shortDate = (value: string) => format(parseISO(value), "dd/MM", { locale: ptBR });
 export const longDate = (value: string) => format(parseISO(value), "dd 'de' MMMM", { locale: ptBR });
 
-export function comparisonDateLabel(previous: DateRange, current: DateRange) {
+export function comparisonDateLabel(previous: DateRange, current: DateRange, withPreposition = true) {
   const year = current.end.slice(0, 4);
   const includeYear = [current.start, previous.start, previous.end].some(date => !date.startsWith(year));
   const display = (date: string) => format(parseISO(date), includeYear ? "dd/MM/yyyy" : "dd/MM", { locale: ptBR });
-  return previous.start === previous.end ? `em ${display(previous.start)}` : `de ${display(previous.start)} a ${display(previous.end)}`;
+  return previous.start === previous.end
+    ? `${withPreposition ? "em " : ""}${display(previous.start)}`
+    : `${withPreposition ? "de " : ""}${display(previous.start)} a ${display(previous.end)}`;
 }
 
 export const dateTime = (value?: string) => {
@@ -41,7 +43,7 @@ export const dateTime = (value?: string) => {
   }).format(new Date(value));
 };
 
-export const delta = (current: number | null | undefined, previous: number | null | undefined) => {
+export const delta = (current: number | null | undefined, previous: number | null | undefined, signedBase = false) => {
   if (current == null || previous == null || previous === 0) return null;
-  return ((current - previous) / Math.abs(previous)) * 100;
+  return ((current - previous) / (signedBase ? previous : Math.abs(previous))) * 100;
 };
