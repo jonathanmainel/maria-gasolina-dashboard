@@ -2,7 +2,7 @@ name: Validar pull request
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/dashboard-intraday-sync-mtd]
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
@@ -57,6 +57,9 @@ jobs:
 
       - name: Testar atualização intradiária no navegador
         run: npm run test:dashboard-sync:e2e
+
+      - name: Testar classificação comercial no navegador
+        run: npm run test:commercial-classification:e2e
 
       - name: Compilar para GitHub Pages
         run: npm run build:pages

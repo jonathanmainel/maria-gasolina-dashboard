@@ -7,12 +7,13 @@ import { Panel, Skeleton } from "../components/ui/primitives";
 import { getAllEntities, getAllPmax, getClientId } from "../lib/api";
 import { getMetaCreativePreviews } from "../lib/creative-previews";
 import {
-  buildAncestry, buildDetailRows, levelsFor, lookupsFor, planFor, resolveLevel, sliceByFront,
+  buildAncestry, buildDetailRows, classifiedMetaDetail, levelsFor, lookupsFor, planFor, resolveLevel, sliceByFront,
   type ChannelFilter, type DetailLevel, type DetailRow,
 } from "../lib/detail-rows";
 import { integer } from "../lib/format";
 import type { CampaignRow, CommercialFront, DateRange, EntityItem } from "../types";
-import { isPendingFront } from "../lib/fronts";
+import type { ClassifiedAd } from "../lib/paid-allocation";
+import { isAdditionalPlaceFront } from "../lib/fronts";
 
 // Bloco único de detalhamento. O canal vem do filtro do topo da página — não há
 // seletor de plataforma aqui dentro, então é estruturalmente impossível ver
@@ -23,6 +24,8 @@ interface Props {
   range: DateRange;
   channelFilter: ChannelFilter;
   campaigns: CampaignRow[];
+  classifiedAds?: ClassifiedAd[];
+  dataAvailable?: boolean;
 }
 
 interface LevelData {
@@ -30,8 +33,7 @@ interface LevelData {
   truncated: boolean;
 }
 
-export function DetailExplorer({ front, range, channelFilter, campaigns }: Props) {
-  const dataAvailable = !isPendingFront(front);
+export function DetailExplorer({ front, range, channelFilter, campaigns, classifiedAds, dataAvailable = !isAdditionalPlaceFront(front) }: Props) {
   const [requested, setRequested] = useState<DetailLevel>("campaign");
   // O nível vive no render, não no estado: trocar de canal com uma aba
   // incompatível aberta (Palavras-chave → Meta Ads) cai em Campanhas sem
@@ -40,26 +42,31 @@ export function DetailExplorer({ front, range, channelFilter, campaigns }: Props
   const options = levelsFor(channelFilter);
   const active = options.find((option) => option.id === level) ?? options[0];
   const isCampaign = level === "campaign";
+  const hasClassifiedMeta = classifiedAds !== undefined;
+  const metaRows = useMemo(() => hasClassifiedMeta && channelFilter !== "google_ads" && (level === "ad" || level === "group")
+    ? classifiedMetaDetail(classifiedAds, front, level) : [], [classifiedAds, hasClassifiedMeta, channelFilter, front, level]);
+  const plan = isCampaign ? null : planFor(level, channelFilter);
+  const sources = plan?.entitySources.filter(source => source !== "meta_ads" || !hasClassifiedMeta) ?? [];
+  const hasRemoteDetail = sources.length > 0 || Boolean(plan?.pmax);
 
   const query = useQuery<LevelData>({
-    queryKey: ["detail", channelFilter, level, range.start, range.end],
-    enabled: dataAvailable && !isCampaign,
+    queryKey: ["detail", channelFilter, level, range.start, range.end, hasClassifiedMeta],
+    enabled: dataAvailable && !isCampaign && hasRemoteDetail,
     refetchInterval: level === "ad" ? 5 * 60 * 1000 : false,
     queryFn: async () => {
       const detailLevel = level as Exclude<DetailLevel, "campaign">;
-      const plan = planFor(detailLevel, channelFilter);
-      const lookups = lookupsFor(detailLevel, plan);
+      const lookups = lookupsFor(detailLevel, { entitySources: sources, pmax: plan!.pmax });
       // Todas as páginas antes de recortar por frente: a RPC ordena por
       // investimento, e cortar na primeira página esconderia itens da frente.
       const [entities, pmax, ancestors] = await Promise.all([
-        Promise.all(plan.entitySources.map((source) => getAllEntities(source, detailLevel, range))),
-        plan.pmax ? getAllPmax(plan.pmax, range) : null,
+        Promise.all(sources.map((source) => getAllEntities(source, detailLevel, range))),
+        plan?.pmax ? getAllPmax(plan.pmax, range) : null,
         Promise.all(lookups.map((lookup) => getAllEntities(lookup.source, lookup.level, range).then((page) => ({ ...lookup, page })))),
       ]);
       const pick = (lvl: "group" | "campaign"): EntityItem[] => ancestors.filter((a) => a.level === lvl).flatMap((a) => a.page.items);
       const ancestry = buildAncestry(pick("group"), pick("campaign"));
       const rows = buildDetailRows(entities.map((page) => page.items), pmax?.items ?? [], ancestry);
-      if (detailLevel === "ad" && plan.entitySources.includes("meta_ads")) {
+      if (detailLevel === "ad" && sources.includes("meta_ads")) {
         const metaIds = rows.filter((row) => row.level === "ad" && row.channel === "meta_ads" && !row.pmax).map((row) => row.item_id);
         if (metaIds.length) {
           const previews = await getClientId().then((id) => getMetaCreativePreviews(metaIds, id)).catch(() => new Map());
@@ -78,11 +85,19 @@ export function DetailExplorer({ front, range, channelFilter, campaigns }: Props
     retry: 1,
   });
 
+  const previewIds = useMemo(() => level === "ad" ? metaRows.map(row => row.item_id).sort() : [], [level, metaRows]);
+  const previews = useQuery({
+    queryKey: ["detail", "meta-previews", previewIds],
+    enabled: dataAvailable && previewIds.length > 0,
+    queryFn: () => getClientId().then(id => getMetaCreativePreviews(previewIds, id)),
+  });
   const { items, outside } = useMemo(() => {
-    // Campanhas já chegam filtradas por frente e canal na página.
-    if (isCampaign || isPendingFront(front)) return { items: [], outside: 0 };
-    return sliceByFront(query.data?.rows ?? [], front);
-  }, [isCampaign, query.data, front]);
+    const legacy = sliceByFront(query.data?.rows ?? [], front);
+    return { ...legacy, items: [...metaRows.map(row => ({
+      ...row, image_url: previews.data?.get(row.item_id)?.preview_url ?? null,
+    })), ...legacy.items] };
+  }, [query.data, front, metaRows, previews.data]);
+
 
   const count = isCampaign ? campaigns.length : items.length;
   // Trocar nível, canal, frente ou período substitui o dataset da tabela: o
@@ -118,14 +133,16 @@ export function DetailExplorer({ front, range, channelFilter, campaigns }: Props
         <CampaignTable campaigns={campaigns} emptyLabel={active.emptyLabel} resetToken={resetToken} />
       ) : query.isLoading ? (
         <Skeleton height={240} />
-      ) : query.isError ? (
+      ) : query.isLoadingError && !metaRows.length ? (
         <div className="inline-error"><AlertCircle size={17} />Não foi possível carregar este nível: {(query.error as Error)?.message ?? "erro desconhecido"}.</div>
       ) : (
         <>
           <DataTable items={items} emptyLabel={active.emptyLabel} showChannel={channelFilter === "all"} showAssetType={level === "ad"} resetToken={resetToken} />
+          {hasClassifiedMeta && level !== "keyword" && channelFilter !== "google_ads" && <p className="manual-foot">Os valores de Meta Ads correspondem aos anúncios identificados nesta frente. Diferenças de cobertura ficam na conciliação da Visão executiva.</p>}
+          {query.isLoadingError && <p className="manual-foot">O detalhamento do Google Ads está indisponível no momento.</p>}
           {outside > 0 && (
             <p className="manual-foot">
-              {integer(outside)} item(ns) pertencem a campanhas sem FRANQ ou COND no nome e ficaram fora das duas frentes.
+              {integer(outside)} item(ns) do detalhamento por campanha ficaram sem uma frente comercial reconhecida.
             </p>
           )}
           {query.data?.truncated && (

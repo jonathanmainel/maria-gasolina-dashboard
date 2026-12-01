@@ -21,6 +21,8 @@ for (const [front, label] of [["company", "Empresas"], ["gym", "Academias"], ["h
     await expect(page.getByRole("button", { name: "Places", exact: true })).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
     const content = page.getByTestId("unavailable-front");
+    await content.locator("summary").filter({ hasText: "Indicadores de mídia" }).click();
+    await content.locator("summary").filter({ hasText: "Campanhas e detalhamento" }).click();
     await expect(content.locator(".kpi-value strong")).toHaveText(["—", "—", "—", "—", "—", "—"]);
     await expect(content.getByText("Nenhuma campanha vinculada a esta frente.")).toBeVisible();
     await page.getByRole("tab", { name: "Google Ads", exact: true }).click();

@@ -1,10 +1,12 @@
 import { AlertTriangle, ArrowRight, BadgeDollarSign, FileSignature, PiggyBank, Target, UserPlus, Wallet, Zap } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnimatedNumber, BarList, ChartTip, Delta, Kpi, Pacing, Panel, Segmented, Sparkline, useTilt } from "../components/ui/primitives";
+import { CampaignTable } from "../components/CampaignTable";
+import { CommercialCoverage } from "../components/CommercialCoverage";
 import { NetworkHero } from "../components/NetworkHero";
 import { isDemoMode } from "../lib/api";
-import { compact, integer, money, percent, shortDate } from "../lib/format";
+import { compact, conversionCount, integer, money, percent, shortDate } from "../lib/format";
 import { useGoals } from "../lib/goals";
 import { byChannel, dailySeries, monthProgress, totals } from "../lib/metrics";
 import { frontMeta, useChartColors, type DashboardData } from "../lib/use-dashboard";
@@ -15,7 +17,8 @@ export function ExecutiveView({ data, range, onNavigate }: { data: DashboardData
   const colors = useChartColors();
   const [metric, setMetric] = useState<"leads" | "spend" | "cpl">("leads");
   const organicTilt = useTilt<HTMLElement>(6);
-  const { all, franchise, condominium, instagram, facebook, delivery } = data;
+  const { all, franchise, places, instagram, facebook, delivery } = data;
+  const placesTable = useRef<HTMLDetailsElement>(null);
   const series = useMemo(() => dailySeries(data.current), [data.current]);
   const month = monthProgress(range);
   const monthRows = useMemo(() => data.current.filter((r) => r.date.slice(0, 7) === range.end.slice(0, 7)), [data.current, range.end]);
@@ -35,8 +38,8 @@ export function ExecutiveView({ data, range, onNavigate }: { data: DashboardData
     data.organicRows.forEach((r) => m.set(r.date, (m.get(r.date) ?? 0) + r.new_followers));
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([, v]) => v);
   }, [data.organicRows, organicAvailable]);
-  const chartData = series.map((d) => ({ label: shortDate(d.date), Franquias: metric === "leads" ? d.franchise : metric === "spend" ? d.spend_franchise : d.franchise ? d.spend_franchise / d.franchise : null, Condomínios: metric === "leads" ? d.condominium : metric === "spend" ? d.spend_condominium : d.condominium ? d.spend_condominium / d.condominium : null }));
-  const fmt = (n: number) => (metric === "leads" ? integer(n) : money(n));
+  const chartData = series.map((d) => ({ label: shortDate(d.date), Franquias: metric === "leads" ? d.franchise : metric === "spend" ? d.spend_franchise : d.franchise ? d.spend_franchise / d.franchise : null, Places: metric === "leads" ? d.places : metric === "spend" ? d.spend_places : d.places ? d.spend_places / d.places : null }));
+  const fmt = (n: number) => (metric === "leads" ? conversionCount(n) : money(n));
   const channelMix = [
     { name: "Meta Ads", channel: "meta_ads" as const, color: colors.meta },
     { name: "Google Ads", channel: "google_ads" as const, color: colors.google },
@@ -85,27 +88,18 @@ export function ExecutiveView({ data, range, onNavigate }: { data: DashboardData
         <div>
           <span className="eyebrow"><i style={{ background: "var(--gold)" }} />Maria Gasolina Express · {shortDate(range.start)} a {shortDate(range.end)}</span>
           <h1>O crescimento da rede, <em>em uma tela</em></h1>
-          <p>Expansão de franquias, captação de condomínios e presença orgânica lado a lado, com o ritmo do mês contra as metas.</p>
+          <p>Expansão de franquias, captação de Places e presença orgânica lado a lado, com o ritmo do mês contra as metas.</p>
         </div>
       </div>
 
       {isDemoMode && <div className="demo-note" role="status"><AlertTriangle size={16} /><span><b>Modo demonstração.</b> Os indicadores de mídia, orgânico e CRM são ilustrativos.</span></div>}
       {!isDemoMode && data.manualSettingsSaved === false && <p className="manual-foot" role="status">Metas de referência inicial, ainda não confirmadas pela operação em Metas e ajustes.</p>}
 
-      {data.unclassified.campaigns.length > 0 && (
-        <div className="demo-note">
-          <AlertTriangle size={16} />
-          <span>
-            <b>{integer(data.unclassified.campaigns.length)} campanha(s) fora do padrão de nomenclatura</b> não puderam ser atribuídas a
-            nenhuma frente e ficaram de fora dos números acima ({money(data.unclassified.spend)} de investimento, {integer(data.unclassified.leads)} leads).
-            Inclua "FRANQUIA" ou "CONDOMÍNIO" no nome da campanha para que ela entre na frente certa.
-          </span>
-        </div>
-      )}
+      {data.diagnostics && <CommercialCoverage data={data.diagnostics} />}
 
       <div className="grid grid-4">
         <Kpi label="Investimento em mídia" value={data.current.length ? all.current.spend : null} previous={data.previous.length ? all.previous.spend : null} format={money} accent="red" icon={<Wallet size={17} />} spark={sparkSpend} />
-        <Kpi label="Leads gerados (todas as frentes)" value={data.current.length ? all.current.leads : null} previous={data.previous.length ? all.previous.leads : null} format={integer} accent="gold" icon={<Target size={17} />} spark={sparkLeads} />
+        <Kpi label="Leads gerados (todas as frentes)" value={data.current.length ? all.current.leads : null} previous={data.previous.length ? all.previous.leads : null} format={conversionCount} accent="gold" icon={<Target size={17} />} spark={sparkLeads} />
         <Kpi label="Custo por lead médio" value={all.current.cpl} previous={all.previous.cpl} format={money} accent="green" icon={<Zap size={17} />} lowerIsBetter spark={sparkCpl} />
         <Kpi label="Novos seguidores (IG + FB)" value={newFollowers} previous={prevFollowers} format={integer} accent="violet" icon={<UserPlus size={17} />} spark={orgSpark} hideDelta={!organicAvailable} foot={organicAvailable ? undefined : "Integração orgânica pendente"} />
       </div>
@@ -131,14 +125,20 @@ export function ExecutiveView({ data, range, onNavigate }: { data: DashboardData
           para comparar — a série anterior vinha de leads × taxa do funil. */}
       <div className="grid grid-4">
         <Kpi label="Investimento" value={sum(spendB)} previous={sum(spendA)} format={money} accent="red" icon={<Wallet size={15} />} spark={sparkSpend} foot="metade recente vs. anterior" lowerIsBetter />
-        <Kpi label="Leads" value={sum(leadsB)} previous={sum(leadsA)} format={integer} accent="gold" icon={<Target size={15} />} spark={sparkLeads} foot="metade recente vs. anterior" />
+        <Kpi label="Leads" value={sum(leadsB)} previous={sum(leadsA)} format={conversionCount} accent="gold" icon={<Target size={15} />} spark={sparkLeads} foot="metade recente vs. anterior" />
         <Kpi label="Custo por lead" value={costPerLead(spendB, leadsB)} previous={costPerLead(spendA, leadsA)} format={money} accent="green" icon={<Zap size={15} />} spark={sparkCpl} foot="metade recente vs. anterior" lowerIsBetter />
         <Kpi label="Novos seguidores" value={organicAvailable ? sum(followB) : null} previous={organicAvailable ? sum(followA) : null} format={integer} accent="violet" icon={<UserPlus size={15} />} spark={orgSpark} hideDelta={!organicAvailable} foot={organicAvailable ? "metade recente vs. anterior" : "Integração orgânica pendente"} />
       </div>
 
       <div className="grid grid-3" style={{ marginTop: 14 }}>
         <FrontCard front="franchise" totals={franchise.current} previous={franchise.previous} spark={dailySeries(franchise.rows).map((d) => d.leads)} onClick={() => onNavigate("franchise")} />
-        <FrontCard front="condominium" totals={condominium.current} previous={condominium.previous} spark={dailySeries(condominium.rows).map((d) => d.leads)} onClick={() => onNavigate("condominium")} />
+        <FrontCard front="places" totals={places.current} previous={places.previous} spark={dailySeries(places.rows).map((d) => d.leads)} onClick={() => {
+          const table = placesTable.current;
+          if (!table) return;
+          table.open = true;
+          table.querySelector("summary")?.focus();
+          table.scrollIntoView({ block: "start" });
+        }} />
         <article ref={organicTilt.ref} onMouseMove={organicTilt.onMouseMove} onMouseLeave={organicTilt.onMouseLeave} className="front-card tilt organic" onClick={() => onNavigate("organic")} role="link" tabIndex={0}>
           <div className="front-card-head"><h3><i />Orgânico · Instagram e Facebook</h3><ArrowRight size={18} /></div>
           {organicAvailable ? <>
@@ -152,6 +152,13 @@ export function ExecutiveView({ data, range, onNavigate }: { data: DashboardData
           </> : <div className="empty-state" role="status">Integração orgânica pendente. Dados reais de Instagram e Facebook ainda não disponíveis.</div>}
         </article>
       </div>
+
+      <details ref={placesTable} className="unavailable-section" style={{ marginTop: 14 }}>
+        <summary><span>Campanhas de Places</span></summary>
+        <div className="unavailable-section-content">
+          <CampaignTable campaigns={data.placesCampaigns} resetToken={`${range.start}|${range.end}`} />
+        </div>
+      </details>
 
       <div className="section-title" style={{ marginTop: 22 }}>
         <div><h2>Vendas</h2><p>Franquias e Condomínios · resultado informado do período e snapshot atual, sem misturar suas naturezas. As demais frentes estão em Vendas.</p></div>
@@ -201,23 +208,23 @@ export function ExecutiveView({ data, range, onNavigate }: { data: DashboardData
                 <YAxis tickLine={false} axisLine={false} width={54} tick={{ fill: colors.tick, fontSize: 10 }} tickFormatter={(v) => (metric === "leads" ? compact(Number(v)) : money(Number(v)).replace(",00", ""))} />
                 <Tooltip content={<ChartTip format={fmt} />} cursor={{ stroke: colors.tick, strokeDasharray: "3 3" }} />
                 <Area type="monotone" dataKey="Franquias" stroke={colors.red} strokeWidth={2.5} fill="url(#gF)" stackId={metric === "cpl" ? undefined : "a"} connectNulls isAnimationActive animationDuration={1400} />
-                <Area type="monotone" dataKey="Condomínios" stroke={colors.gold} strokeWidth={2.5} fill="url(#gC)" stackId={metric === "cpl" ? undefined : "a"} connectNulls isAnimationActive animationDuration={1400} />
+                <Area type="monotone" dataKey="Places" stroke={colors.gold} strokeWidth={2.5} fill="url(#gC)" stackId={metric === "cpl" ? undefined : "a"} connectNulls isAnimationActive animationDuration={1400} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
-          <div className="legend" style={{ marginTop: 8 }}><span><i style={{ background: colors.red }} />Franquias</span><span><i style={{ background: colors.gold }} />Condomínios</span></div>
+          <div className="legend" style={{ marginTop: 8 }}><span><i style={{ background: colors.red }} />Franquias</span><span><i style={{ background: colors.gold }} />Places</span></div>
         </Panel>
         {/* Coluna lateral: os dois painéis se esticam para fechar com a altura do gráfico. */}
         <div className="panel-stack panel-stack-fill">
           <Panel title="Origem dos leads" description={organicAvailable ? "Volume por canal no período" : "Volume de mídia paga no período"}>
-            <BarList items={channelMix} format={integer} />
+            <BarList items={channelMix} format={conversionCount} />
           </Panel>
           <Panel title="Eficiência por frente" description="CPL e taxa de conversão de clique em lead">
             <div className="grid grid-2" style={{ gap: 10 }}>
               <MiniStat label="CPL franquias" value={franchise.current.cpl} format={money} accent="var(--red)" delta={<Delta current={franchise.current.cpl} previous={franchise.previous.cpl} lowerIsBetter />} />
-              <MiniStat label="CPL condomínios" value={condominium.current.cpl} format={money} accent="var(--gold)" delta={<Delta current={condominium.current.cpl} previous={condominium.previous.cpl} lowerIsBetter />} />
+              <MiniStat label="CPL Places" value={places.current.cpl} format={money} accent="var(--gold)" delta={<Delta current={places.current.cpl} previous={places.previous.cpl} lowerIsBetter />} />
               <MiniStat label="Conversão franquias" value={franchise.current.conv_rate} format={percent} accent="var(--red)" />
-              <MiniStat label="Conversão condomínios" value={condominium.current.conv_rate} format={percent} accent="var(--gold)" />
+              <MiniStat label="Conversão Places" value={places.current.conv_rate} format={percent} accent="var(--gold)" />
             </div>
           </Panel>
         </div>
@@ -227,13 +234,13 @@ export function ExecutiveView({ data, range, onNavigate }: { data: DashboardData
   );
 }
 
-function FrontCard({ front, totals, previous, spark, onClick }: { front: "franchise" | "condominium"; totals: DashboardData["franchise"]["current"]; previous: DashboardData["franchise"]["previous"]; spark: number[]; onClick: () => void }) {
-  const meta = frontMeta[front];
+function FrontCard({ front, totals, previous, spark, onClick }: { front: "franchise" | "places"; totals: DashboardData["franchise"]["current"]; previous: DashboardData["franchise"]["previous"]; spark: number[]; onClick: () => void }) {
+  const meta = front === "franchise" ? frontMeta.franchise : { label: "Places", leadWord: "leads" };
   const tilt = useTilt<HTMLElement>(6);
   return (
-    <article ref={tilt.ref} onMouseMove={tilt.onMouseMove} onMouseLeave={tilt.onMouseLeave} className={`front-card tilt ${front}`} onClick={onClick} role="link" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onClick()}>
+    <article ref={tilt.ref} onMouseMove={tilt.onMouseMove} onMouseLeave={tilt.onMouseLeave} className={`front-card tilt ${front === "places" ? "condominium" : front}`} onClick={onClick} role="link" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onClick()}>
       <div className="front-card-head"><h3><i />{meta.label}</h3><ArrowRight size={18} /></div>
-      <div className="front-main"><strong><AnimatedNumber value={spark.length ? totals.leads : null} format={integer} /></strong><small>{meta.leadWord} no período</small></div>
+      <div className="front-main"><strong><AnimatedNumber value={spark.length ? totals.leads : null} format={conversionCount} /></strong><small>{meta.leadWord} no período</small></div>
       <Sparkline className="front-spark" points={spark} color={front === "franchise" ? "#d8443a" : "#e9ad3f"} />
       <div className="front-meta">
         <div><small>Investimento</small><b>{money(spark.length ? totals.spend : null)}</b></div>

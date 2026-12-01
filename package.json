@@ -17,7 +17,8 @@
     "test:sites": "node --test tests/sites-worker.test.mjs",
     "test:dashboard-sync": "vitest run --config supabase/functions/sync-vitest.config.ts --configLoader runner supabase/functions/_shared/sync-control.test.ts supabase/functions/request-dashboard-sync supabase/functions/sync-dashboard-daily",
     "test:dashboard-sync:sql": "node scripts/test-dashboard-intraday-sql.mjs",
-    "test:dashboard-sync:e2e": "playwright test --config playwright.intraday.config.ts"
+    "test:dashboard-sync:e2e": "playwright test --config playwright.intraday.config.ts",
+    "test:commercial-classification:e2e": "playwright test --config playwright.commercial-classification.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/montserrat": "^5.3.0",

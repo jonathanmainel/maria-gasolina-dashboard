@@ -1,14 +1,14 @@
-import type { CampaignRow, Channel, EntityItem, EntityLevel, Front, PmaxItem, PmaxLevel } from "../types";
-import { classifyFront } from "./api";
+import type { CampaignRow, Channel, EntityItem, EntityLevel, CommercialFront, PaidFront, PmaxItem, PmaxLevel } from "../types";
+import { classifyFront } from "./commercial-classification";
+import { classifiedAdKey, paidKey, sumPaid, type ClassifiedAd } from "./paid-allocation";
 
 // Normalização do detalhamento: campanhas, grupos/conjuntos, anúncios e
 // palavras-chave vivem num bloco só, governado pelo filtro de canal do topo da
 // página. Performance Max não tem abas próprias — os grupos de recursos entram
 // em "Grupos de anúncios" e os recursos em "Anúncios", marcados com o selo PMAX.
 //
-// A frente de qualquer entidade vem da campanha ancestral, nunca do próprio
-// nome: uma palavra-chave "[mercado 24h]" pertence a Franquias se a campanha
-// dela contém FRANQ, mesmo que o texto não diga nada.
+// Os níveis do Google usam a campanha ancestral. Meta usa os mesmos anúncios
+// classificados que alimentam séries, campanhas e criativos.
 //
 // Nada aqui alimenta os KPIs do topo: métricas de recurso PMax se repetem por
 // associação no backend, então somá-las produziria dupla contagem. Este módulo
@@ -26,8 +26,9 @@ export interface DetailRow {
   channel: Channel;
   pmax: boolean;
   parent_id: string | null;
-  /** Nome da campanha ancestral — a única fonte da frente. Null até ser resolvido. */
+  /** Campanha ancestral usada pelo detalhamento legado do Google. */
   campaign_name: string | null;
+  front?: PaidFront;
   spend: number;
   impressions: number;
   clicks: number;
@@ -172,7 +173,7 @@ export function pmaxToRow(item: PmaxItem): DetailRow {
 
 export function campaignToRow(campaign: CampaignRow): DetailRow {
   return {
-    key: `${campaign.channel}:campaign::${campaign.id}`,
+    key: campaign.key ?? `${campaign.channel}:campaign::${campaign.id}`,
     level: "campaign",
     item_id: campaign.id,
     item_name: campaign.name,
@@ -222,9 +223,9 @@ export function withAncestry(row: DetailRow, ancestry: Ancestry): DetailRow {
   return campaign ? { ...row, campaign_name: campaign } : row;
 }
 
-/** A frente vem só da campanha ancestral — nunca do nome da própria entidade. */
-export function frontOf(row: DetailRow): Front | null {
-  return classifyFront(row.campaign_name);
+/** Linhas de Meta já vêm classificadas. Entidades legadas usam a campanha. */
+export function frontOf(row: DetailRow): PaidFront | null {
+  return row.front ?? classifyFront(row.campaign_name);
 }
 
 /**
@@ -243,8 +244,33 @@ export interface FrontSlice {
   outside: number;
 }
 
-export function sliceByFront(rows: DetailRow[], front: Front): FrontSlice {
+export function sliceByFront(rows: DetailRow[], front: CommercialFront): FrontSlice {
   const items = rows.filter((row) => frontOf(row) === front);
   const outside = rows.filter((row) => frontOf(row) === null).length;
   return { items, outside };
+}
+
+/** Project the classified Meta ad days onto the selected detail grain. */
+export function classifiedMetaDetail(ads: readonly ClassifiedAd[], front: CommercialFront, level: "ad" | "group"): DetailRow[] {
+  const groups = new Map<string, ClassifiedAd[]>();
+  for (const ad of ads) {
+    if (ad.front !== front || (level === "group" && !ad.groupId)) continue;
+    const key = level === "ad" ? classifiedAdKey(ad) : paidKey(ad.campaignKey, ad.groupId!, front);
+    const group = groups.get(key) ?? [];
+    group.push(ad);
+    groups.set(key, group);
+  }
+  return [...groups].map(([key, group]) => {
+    const first = group.reduce((latest, row) => row.date >= latest.date ? row : latest);
+    const { spend, impressions, clicks, leads } = sumPaid(group);
+    return {
+      key, level, front, item_id: level === "ad" ? first.adId : first.groupId!,
+      item_name: level === "ad" ? first.adName : first.groupName ?? first.groupId!,
+      subtitle: level === "ad" ? first.groupName ?? first.campaignName : first.campaignName,
+      channel: "meta_ads", pmax: false, parent_id: level === "ad" ? first.groupId : null, campaign_name: first.campaignName,
+      spend, impressions, clicks, results: leads, ctr: impressions ? clicks * 100 / impressions : null,
+      cost_per_result: leads ? spend / leads : null,
+      field_type: null, performance_label: null, image_url: null, youtube_video_id: null, text_content: null,
+    };
+  });
 }

@@ -1,4 +1,4 @@
-import type { Creative, Front } from "../types";
+import type { Creative, CommercialFront } from "../types";
 
 // ---------------------------------------------------------------------------
 // Ranking de criativos ("Criativos que mais geram leads").
@@ -37,7 +37,7 @@ export function creativeCategory(creative: Creative): CreativeCategory {
  * leads. O desempate por id mantém a ordem estável entre renders quando duas
  * peças empatam em leads.
  */
-export function rankCreatives(creatives: Creative[], front: Front, category?: CreativeCategory): Creative[] {
+export function rankCreatives(creatives: Creative[], front: CommercialFront, category?: CreativeCategory): Creative[] {
   return creatives
     .filter((creative) => creative.front === front && creative.channel === "meta_ads")
     .filter((creative) => !category || creativeCategory(creative) === category)
@@ -49,7 +49,7 @@ export function rankCreatives(creatives: Creative[], front: Front, category?: Cr
  * precisam de preview. Fonte única para a tela e para o enriquecimento na
  * leitura, para os dois limites não voltarem a divergir.
  */
-export function rankedCreativeIds(creatives: Creative[], fronts: readonly Front[]): string[] {
+export function rankedCreativeIds(creatives: Creative[], fronts: readonly CommercialFront[]): string[] {
   return [...new Set(fronts.flatMap((front) => CREATIVE_CATEGORIES.flatMap((category) => rankCreatives(creatives, front, category)
     .slice(0, CREATIVE_RANKING_LIMIT)
     .map((creative) => creative.id))))];

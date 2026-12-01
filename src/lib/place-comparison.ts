@@ -1,6 +1,6 @@
 import type { CampaignRow, FrontTotals } from "../types";
 import type { ChannelFilter } from "./detail-rows";
-import { commercialFronts, type PlaceFront } from "./fronts";
+import { isAdditionalPlaceFront, type PlaceFront } from "./fronts";
 import { dailySeries, totals } from "./metrics";
 import type { DashboardData } from "./use-dashboard";
 
@@ -13,15 +13,13 @@ export interface PlaceComparisonSnapshot {
   origin: "supabase" | "demo" | null;
 }
 
-// Adaptador de leitura, sem requisições nem classificação. Somente Condomínios
-// tem contrato de dados hoje. Novas fontes entrarão aqui, sem trocar a interface.
+// Usa as parcelas de mídia já apuradas para o período.
 export function getPlaceComparisonSnapshot(front: PlaceFront, data: DashboardData | undefined, channel: ChannelFilter): PlaceComparisonSnapshot {
   const empty: PlaceComparisonSnapshot = { front, status: "unassociated", metrics: null, series: [], campaigns: [], origin: null };
-  if (commercialFronts[front].dataAvailability === "unavailable") return empty;
+  if (isAdditionalPlaceFront(front) && !data?.[front]) return empty;
   if (!data || data.isLoading) return { ...empty, status: "loading" };
   if (data.isError) return { ...empty, status: "error" };
-  if (front !== "condominium") return empty;
-  const rows = data.condominium.rows.filter((row) => channel === "all" || row.channel === channel);
+  const rows = data[front].rows.filter((row) => channel === "all" || row.channel === channel);
   const campaigns = data.campaigns.filter((campaign) => campaign.front === front && (channel === "all" || campaign.channel === channel));
   if (!rows.length) return { ...empty, status: "empty", campaigns, origin: data.paidOrigin };
   return {

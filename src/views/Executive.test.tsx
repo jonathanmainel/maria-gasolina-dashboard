@@ -32,7 +32,7 @@ const emptyCrm = (front: Front) =>
 const front = { current: emptyTotals, previous: emptyTotals, rows: [], prevRows: [] };
 const data = {
   all: { current: emptyTotals, previous: emptyTotals },
-  franchise: front, condominium: front,
+  franchise: front, condominium: front, places: front, placesCampaigns: [],
   instagram: { current: organicSummary([], "instagram"), previous: organicSummary([], "instagram") },
   facebook: { current: organicSummary([], "facebook"), previous: organicSummary([], "facebook") },
   current: [], previous: [], organicRows: [], unclassified: { campaigns: [], spend: 0, leads: 0 },

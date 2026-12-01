@@ -30,7 +30,7 @@ const manual = (front: Front, contracts: number, revenue: number) => buildCrmSum
 function fixture(origin: DashboardData["organicOrigin"] | undefined = "demo"): DashboardData {
   return {
     organicOrigin: origin, paidOrigin: "supabase", manualStorage: "supabase",
-    all: { current: totals(rows), previous: emptyTotals }, franchise: paid("franchise"), condominium: paid("condominium"),
+    all: { current: totals(rows), previous: emptyTotals }, franchise: paid("franchise"), condominium: paid("condominium"), places: paid("condominium"), placesCampaigns: [],
     current: rows, previous: [], organicRows: [], organicPrevRows: [], unclassified: { campaigns: [], spend: 0, leads: 0 },
     instagram: { current: { ...organicSummary([], "instagram"), followers: 4321, new_followers: 11, dms: 17 }, previous: organicSummary([], "instagram") },
     facebook: { current: { ...organicSummary([], "facebook"), followers: 1234, new_followers: 7, dms: 13 }, previous: organicSummary([], "facebook") },

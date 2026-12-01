@@ -5,7 +5,7 @@ const BrazilMap = lazy(() => import("../components/three/BrazilMap").then((m) =>
 import { AnimatedNumber, Funnel, Kpi, Pacing, Ring } from "../components/ui/primitives";
 import { brandLogoUrl } from "../lib/app-path";
 import { isDemoMode } from "../lib/api";
-import { compact, integer, money, percent, shortDate } from "../lib/format";
+import { compact, conversionCount, integer, money, percent, shortDate } from "../lib/format";
 import { useGoals } from "../lib/goals";
 import { monthProgress } from "../lib/metrics";
 import { toMapCities, useNetworkUnits } from "../lib/network-units";
@@ -83,7 +83,7 @@ export function Presentation({ data, range, periodNote, onExit, commercialDemo =
     <div className="present-slide" data-slide={slide.id} data-kind={slide.kind} key={slide.id}>
       {slide.kind === 'executive' && <ExecutiveSlide data={data} range={range} />}{slide.kind === 'pacing' && <ExecutivePacingSlide data={data} range={range} offset={slide.offset ?? 0} count={slide.count ?? 5} />}
       {slide.kind === 'front' && <FrontSlide data={data} range={range} front={slide.front! as Front} goals={goals} />}
-      {slide.kind === 'creatives' && <section className="presentation-creatives" aria-label={`${slide.category === "video" ? "Vídeos" : "Estáticos"} por leads`} data-category={slide.category}><div className="creative-grid" style={{gridTemplateColumns: `repeat(${slide.count}, minmax(0, 1fr))`}}>{rankCreatives(data.creatives, slide.front! as Front, slide.category).slice(slide.offset, (slide.offset ?? 0) + slide.count!).map((c, i) => <CreativeCard key={c.id} c={c} rank={(slide.offset ?? 0) + i + 1} />)}</div></section>}
+      {slide.kind === 'creatives' && <section className="presentation-creatives" aria-label={`${slide.category === "video" ? "Vídeos" : "Estáticos"} por leads`} data-category={slide.category}><div className="creative-grid" style={{gridTemplateColumns: `repeat(${slide.count}, minmax(0, 1fr))`}}>{rankCreatives(data.creatives, slide.front! as Front, slide.category).slice(slide.offset, (slide.offset ?? 0) + slide.count!).map((c, i) => <CreativeCard key={c.key ?? c.id} c={c} rank={(slide.offset ?? 0) + i + 1} />)}</div></section>}
       {slide.kind === 'crm' && <CommercialSlide data={data} range={range} front={slide.front!} illustrative={illustrative} offset={slide.offset!} count={slide.count!} onFrontChange={front => { onSalesFrontChange?.(front); setIndex(slides.findIndex(item => item.id === `${front}-crm-0`)); }} />}
       {slide.kind.startsWith('organic') && <OrganicSlide data={data} postsOnly={slide.kind === 'organic-posts'} />}
     </div>
@@ -128,7 +128,7 @@ function ExecutiveSlide({ data, range }: { data: DashboardData; range: DateRange
       <div className="presentation-stack">
         <div className="grid grid-4">
           <Kpi label="Investimento" value={data.current.length ? data.all.current.spend : null} previous={data.previous.length ? data.all.previous.spend : null} format={money} accent="red" />
-          <Kpi label="Leads gerados" value={data.current.length ? data.all.current.leads : null} previous={data.previous.length ? data.all.previous.leads : null} format={integer} accent="gold" />
+          <Kpi label="Leads gerados" value={data.current.length ? data.all.current.leads : null} previous={data.previous.length ? data.all.previous.leads : null} format={conversionCount} accent="gold" />
           <Kpi label="Custo por lead" value={data.all.current.cpl} previous={data.all.previous.cpl} format={money} accent="green" lowerIsBetter />
           <Kpi label="Novos seguidores" value={organicAvailable ? data.instagram.current.new_followers + data.facebook.current.new_followers : null} previous={organicAvailable ? data.instagram.previous.new_followers + data.facebook.previous.new_followers : null} format={integer} accent="violet" hideDelta={!organicAvailable} foot={organicAvailable ? undefined : "Integração orgânica pendente"} />
         </div>
@@ -165,7 +165,7 @@ function FrontSlide({ data, front, goals, range }: { data: DashboardData; front:
     <div style={{ display: "grid", gridTemplateRows: "auto minmax(0, 1fr)", gap: 18, minHeight: 0 }}>
       <div className="grid grid-4">
         <Kpi label="Investimento" value={b.rows.length ? b.current.spend : null} previous={b.prevRows.length ? b.previous.spend : null} format={money} accent={meta.accent} />
-        <Kpi label={`Leads (${meta.leadWord})`} value={b.rows.length ? b.current.leads : null} previous={b.prevRows.length ? b.previous.leads : null} format={integer} accent={meta.accent} />
+        <Kpi label={`Leads (${meta.leadWord})`} value={b.rows.length ? b.current.leads : null} previous={b.prevRows.length ? b.previous.leads : null} format={conversionCount} accent={meta.accent} />
         <Kpi label="Custo por lead" value={b.current.cpl} previous={b.previous.cpl} format={money} accent="green" lowerIsBetter />
         <Kpi label="Conversão clique → lead" value={b.current.conv_rate} previous={b.previous.conv_rate} format={percent} accent="sky" />
       </div>

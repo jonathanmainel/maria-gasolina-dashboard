@@ -67,7 +67,7 @@ export function DashboardPage() {
 
   return (
     <div className={comparisonEnabled ? "" : "comparison-hidden"}>
-      <Shell view={view} onViewChange={onViewChange} range={range} reportingDay={today} preset={preset} comparisonEnabled={comparisonEnabled} onPeriodApply={(r, c, mode) => { setFixedRange(r); setPreset(mode); setComparisonEnabled(c); }} readOnly={readOnly} onPresent={onPresent} onShare={onShare}>
+      <Shell view={view} availableFronts={Object.values(commercialFronts).filter(front => data[front.id]?.rows.length).map(front => front.id)} onViewChange={onViewChange} range={range} reportingDay={today} preset={preset} comparisonEnabled={comparisonEnabled} onPeriodApply={(r, c, mode) => { setFixedRange(r); setPreset(mode); setComparisonEnabled(c); }} readOnly={readOnly} onPresent={onPresent} onShare={onShare}>
         {periodNote && <div className="intraday-banner" role="note">{periodNote}</div>}
         {readOnly && <div className="readonly-banner"><Eye size={16} />Você está vendo uma versão somente leitura compartilhada pela GT+. Metas e configurações ficam ocultas.</div>}
         {/* Site trata suas consultas separadamente. Place mantém sua composição

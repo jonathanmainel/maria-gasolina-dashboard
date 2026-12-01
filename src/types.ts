@@ -170,21 +170,23 @@ export interface DateRange {
 // v2 — frentes, orgânico, CRM e metas
 // ---------------------------------------------------------------------------
 
-// Frentes com dados, métricas e funis existentes. Não ampliar sem um contrato de dados.
+// Frentes do contrato legado de metas e dados manuais.
 export type Front = "franchise" | "condominium";
-export type PendingFront = "company" | "gym" | "hospital";
-export type CommercialFront = Front | PendingFront;
+export type AdditionalPlaceFront = "company" | "gym" | "hospital";
+export type CommercialFront = Front | AdditionalPlaceFront;
+export type PaidFront = CommercialFront | "general" | "places_unassigned" | "unclassified";
 export type Channel = "google_ads" | "meta_ads";
 export type Platform = "instagram" | "facebook";
 export type AppView = "executive" | CommercialFront | "organic" | "site" | "retaguarda" | "crm" | "settings";
 
 export interface FrontDaily {
   date: string;
-  front: Front;
+  front: PaidFront;
   channel: Channel;
   spend: number;
   impressions: number;
-  reach: number;
+  reach: number | null;
+  linkClicks?: number | null;
   clicks: number;
   leads: number;
 }
@@ -192,7 +194,8 @@ export interface FrontDaily {
 export interface FrontTotals {
   spend: number;
   impressions: number;
-  reach: number;
+  reach: number | null;
+  linkClicks?: number | null;
   clicks: number;
   leads: number;
   cpl: number | null;
@@ -204,8 +207,10 @@ export interface FrontTotals {
 
 export interface CampaignRow {
   id: string;
+  key?: string;
+  linkClicks?: number | null;
   name: string;
-  front: Front;
+  front: PaidFront | "places";
   channel: Channel;
   objective: string;
   status: "ACTIVE" | "PAUSED" | "LEARNING" | "REMOVED";
@@ -220,8 +225,9 @@ export interface CampaignRow {
 
 export interface Creative {
   id: string;
+  key?: string;
   name: string;
-  front: Front;
+  front: PaidFront;
   channel: Channel;
   format: "video" | "image" | "carousel";
   creative_type?: "image" | "video" | "carousel" | "dynamic" | "unknown";

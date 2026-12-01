@@ -6,10 +6,10 @@ import { useCommercialData } from "./commercial-data";
 import { commercialFronts } from "./fronts";
 import { isDemoMode } from "./api";
 import { useManualData } from "./manual-inputs";
-import { byFront, inRange, organicSummary, totals } from "./metrics";
+import { byFront, byPlaces, inRange, organicSummary, totals } from "./metrics";
 import { comparisonPeriod } from "./reporting-period";
 import { useTheme } from "../theme";
-import type { DateRange, Front, CommercialFront, CrmSummary, FrontDaily, OrganicDaily } from "../types";
+import type { DateRange, CommercialFront, CrmSummary, FrontDaily, OrganicDaily } from "../types";
 
 export function useDashboard(range: DateRange, enabled = true, prev = comparisonPeriod(range).previous) {
   // A chave inclui o intervalo inteiro: trocar o período descarta o cache antigo
@@ -23,15 +23,17 @@ export function useDashboard(range: DateRange, enabled = true, prev = comparison
 
   const computed = useMemo(() => {
     const daily: FrontDaily[] = fronts.data?.daily ?? [];
-    const cur = inRange(daily, range);
-    const before = inRange(daily, prev);
+    const attributed = daily.filter(row => row.front !== "unclassified");
+    const cur = inRange(attributed, range);
+    const before = inRange(attributed, prev);
     const org: OrganicDaily[] = organic.data?.daily ?? [];
     const orgCur = org.filter((r) => r.date >= range.start && r.date <= range.end);
     const orgPrev = org.filter((r) => r.date >= prev.start && r.date <= prev.end);
-    const front = (f: Front) => ({ current: totals(byFront(cur, f)), previous: totals(byFront(before, f)), rows: byFront(cur, f), prevRows: byFront(before, f) });
+    const bundle = (rows: FrontDaily[], prevRows: FrontDaily[]) => ({ current: totals(rows), previous: totals(prevRows), rows, prevRows });
+    const front = (f: CommercialFront) => bundle(byFront(cur, f), byFront(before, f));
     const crm = Object.fromEntries(Object.values(commercialFronts).map(({ id }) => {
       const entry = commercial.entries[id];
-      const rows = id === "franchise" || id === "condominium" ? byFront(cur, id) : [];
+      const rows = byFront(cur, id);
       const origin = isDemoMode ? "example" as const : "manual" as const;
       return [id, { ...buildCrmSummary(id, entry.snapshot, entry.result, { rows }), snapshot_origin: entry.snapshot ? origin : "unavailable", results_origin: entry.result ? origin : "unavailable", snapshot_updated_at: entry.snapshotUpdatedAt, results_updated_at: entry.resultUpdatedAt, results_period: entry.result ? range : null }];
     })) as Record<CommercialFront, CrmSummary>;
@@ -41,8 +43,15 @@ export function useDashboard(range: DateRange, enabled = true, prev = comparison
       all: { current: totals(cur), previous: totals(before) },
       franchise: front("franchise"),
       condominium: front("condominium"),
+      company: front("company"),
+      gym: front("gym"),
+      hospital: front("hospital"),
+      places: bundle(byPlaces(cur), byPlaces(before)),
       campaigns: fronts.data?.campaigns ?? [],
       creatives: fronts.data?.creatives ?? [],
+      diagnostics: fronts.data?.diagnostics,
+      placesCampaigns: fronts.data?.placesCampaigns ?? [],
+      classifiedAds: fronts.data?.classifiedAds,
       unclassified: fronts.data?.unclassified ?? { campaigns: [], spend: 0, leads: 0 },
       paidOrigin: fronts.data?.origin ?? "demo",
       organicRows: orgCur,

@@ -12,6 +12,9 @@ export const compact = (value: number | null | undefined) =>
 export const integer = (value: number | null | undefined) =>
   value == null ? "—" : new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 }).format(value);
 
+const conversionFormat = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 6 });
+export const conversionCount = (value: number | null | undefined) => value == null ? "—" : conversionFormat.format(value);
+
 export const percent = (value: number | null | undefined) =>
   value == null ? "—" : `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(value)}%`;
 

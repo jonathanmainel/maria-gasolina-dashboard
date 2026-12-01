@@ -10,7 +10,7 @@ import { PeriodPicker } from "./PeriodPicker";
 import { DataRefreshPanel } from "./DataRefreshPanel";
 import { Popover } from "./ui/popover";
 import { LayoutDashboard, Heart as Instagram } from "lucide-react";
-import { commercialCategories, commercialFronts, frontsForCategory, isCommercialFront, type CommercialCategory } from "../lib/fronts";
+import { commercialCategories, commercialFronts, frontsForCategory, isAdditionalPlaceFront, isCommercialFront, type CommercialCategory } from "../lib/fronts";
 
 const AmbientField = lazy(() => import("./three/AmbientField").then((m) => ({ default: m.AmbientField })));
 
@@ -23,12 +23,13 @@ interface Props extends PropsWithChildren {
   preset?: PeriodPreset;
   reportingDay?: string;
   readOnly?: boolean;
+  availableFronts?: readonly CommercialFront[];
   onPresent: () => void;
   onShare: () => void;
 }
 
 const viewTitles: Record<Exclude<AppView, CommercialFront>, { eyebrow: string; title: string }> = {
-  executive: { eyebrow: "Visão executiva", title: "Resultado consolidado das três frentes" },
+  executive: { eyebrow: "Visão executiva", title: "Resultado consolidado" },
   organic: { eyebrow: "Frente 3 · Orgânico", title: "Instagram e Facebook" },
   site: { eyebrow: "Site · Google Analytics 4", title: "Comportamento dos usuários no site" },
   retaguarda: { eyebrow: "Marketing", title: "Retaguarda" },
@@ -36,7 +37,7 @@ const viewTitles: Record<Exclude<AppView, CommercialFront>, { eyebrow: string; t
   settings: { eyebrow: "Configurações", title: "Metas, compartilhamento e exportação" },
 };
 
-export function Shell({ view, onViewChange, range, comparisonEnabled, onPeriodApply, reportingDay = reportingToday(), preset = "fixed", readOnly, onPresent, onShare, children }: Props) {
+export function Shell({ view, onViewChange, range, comparisonEnabled, onPeriodApply, reportingDay = reportingToday(), preset = "fixed", readOnly, availableFronts = [], onPresent, onShare, children }: Props) {
   const activeCategory = isCommercialFront(view) ? commercialFronts[view].category : null;
   const [expanded, setExpanded] = useState<Record<CommercialCategory, boolean>>(() => ({ place: activeCategory === "place", expansion: activeCategory === "expansion" }));
   useEffect(() => {
@@ -111,7 +112,7 @@ export function Shell({ view, onViewChange, range, comparisonEnabled, onPeriodAp
               <div id={`nav-${category.id}`} className="nav-subgroup" role="group" aria-label={`Frentes de ${category.label}`} hidden={!expanded[category.id]}>
                 {frontsForCategory(category.id).map((front) => {
                   const FrontIcon = front.icon;
-                  return <div key={front.id}>{item(front.view, front.short, <FrontIcon size={16} />, front.dataAvailability === "unavailable" ? "pending" : front.category === "place" ? "condominium" : "franchise")}</div>;
+                  return <div key={front.id}>{item(front.view, front.short, <FrontIcon size={16} />, isAdditionalPlaceFront(front.id) && !availableFronts.includes(front.id) ? "pending" : front.category === "place" ? "condominium" : "franchise")}</div>;
                 })}
               </div>
             </div>;

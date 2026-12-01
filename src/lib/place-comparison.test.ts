@@ -24,7 +24,7 @@ describe("contrato de comparação de Place", () => {
     expect(JSON.stringify(data)).toBe(before);
   });
   it.each(["company", "gym", "hospital"] as const)("%s não lê nem herda dados de Condomínios", (front) => {
-    const trap = new Proxy({} as DashboardData, { get() { throw new Error("Não pode acessar dados de outra frente"); } });
+    const trap = new Proxy({} as DashboardData, { get(_, key) { if (key === front) return undefined; throw new Error("Não pode acessar dados de outra frente"); } });
     const result = getPlaceComparisonSnapshot(front, trap, "all");
     expect(result.status).toBe("unassociated");
     expect(result.metrics).toBeNull(); expect(result.series).toEqual([]); expect(result.campaigns).toEqual([]);

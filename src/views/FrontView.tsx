@@ -3,13 +3,13 @@ import { AlertCircle, ArrowLeftRight, ArrowRight, ChevronDown, Eye, Info, MouseP
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnimatedNumber, BarList, ChartTip, Delta, Kpi, Pacing, Panel, Segmented, Skeleton, useTilt } from "../components/ui/primitives";
-import { compact, integer, money, percent } from "../lib/format";
+import { compact, conversionCount, integer, money, percent } from "../lib/format";
 import { useGoals } from "../lib/goals";
 import { byChannel, dailySeries, monthProgress, totals, weeklySeries } from "../lib/metrics";
 import { CREATIVE_RANKING_LIMIT, CREATIVE_RANKING_PREVIEW, creativeCategory, rankCreatives, type CreativeCategory } from "../lib/creatives";
-import { frontMeta, useChartColors, type DashboardData } from "../lib/use-dashboard";
-import type { FrontDaily, AppView, CommercialFront, Creative, DateRange, Front, PendingFront } from "../types";
-import { commercialFronts, isPendingFront, isPlaceFront } from "../lib/fronts";
+import { useChartColors, type DashboardData } from "../lib/use-dashboard";
+import type { FrontDaily, AppView, CommercialFront, Creative, DateRange, AdditionalPlaceFront } from "../types";
+import { commercialFronts, isAdditionalPlaceFront, isPlaceFront } from "../lib/fronts";
 import { PlaceComparisonView } from "./PlaceComparisonView";
 import type { ChannelFilter } from "../lib/detail-rows";
 import { DetailExplorer } from "./DetailExplorer";
@@ -41,12 +41,14 @@ export function FrontView({ front, data, range, onNavigate }: FrontViewProps) {
   useEffect(() => { setComparisonOrigin(null); }, [front]);
   const comparing = comparisonOrigin === front && isPlaceFront(front);
   const controls: FrontControls = { channelFilter, onChannelChange: setChannelFilter, compareButton, onCompare: isPlaceFront(front) ? () => setComparisonOrigin(front) : undefined };
-  if (!isPendingFront(front) && !data) throw new Error("Uma frente conectada precisa dos dados do dashboard.");
-  const blocked = !isPendingFront(front) && Boolean(data?.isError || data?.isLoading);
+  if (!isAdditionalPlaceFront(front) && !data) throw new Error("Uma frente conectada precisa dos dados do dashboard.");
+  const available = !!data?.[front]?.rows.length || !!data?.[front]?.prevRows.length;
+  const showUnavailable = isAdditionalPlaceFront(front) && !available;
+  const blocked = !showUnavailable && Boolean(data?.isError || data?.isLoading);
   return <>
     {/* Manter a análise montada preserva escala, detalhamento e demais filtros locais. */}
     <div hidden={comparing || blocked} data-testid="front-individual">
-      {isPendingFront(front) ? <UnavailableFrontView key={front} front={front} range={range} summary={data?.crm?.[front]} {...controls} /> : data?.[front] ? <ConnectedFrontView front={front} data={data} range={range} onNavigate={onNavigate} {...controls} /> : null}
+      {showUnavailable ? <UnavailableFrontView key={front} front={front} range={range} summary={data?.crm?.[front]} source={data} {...controls} /> : data?.[front] ? <ConnectedFrontView front={front} data={data} range={range} onNavigate={onNavigate} {...controls} /> : null}
     </div>
     {!comparing && blocked && (data?.isError ? (
       <div className="screen-state error" style={{ minHeight: "60vh" }}><AlertCircle size={30} /><h1>Não foi possível carregar os dados</h1><p>{data.error?.message ?? "Tente novamente em alguns instantes."}</p><button type="button" className="primary-button" onClick={data.refetch}>Tentar novamente</button></div>
@@ -55,13 +57,13 @@ export function FrontView({ front, data, range, onNavigate }: FrontViewProps) {
   </>;
 }
 
-function FrontHeader({ front, channelFilter, onChannelChange, onCompare, compareButton }: { front: CommercialFront } & FrontControls) {
+function FrontHeader({ front, channelFilter, onChannelChange, onCompare, compareButton, available }: { front: CommercialFront; available?: boolean } & FrontControls) {
   const meta = commercialFronts[front];
   return <div className="view-head">
     <div>
       <span className="eyebrow"><i style={{ background: meta.color }} />{meta.description}</span>
       <h1>{meta.title}{meta.emphasis && <> <em>{meta.emphasis}</em></>}</h1>
-      <p>{meta.introduction}</p>
+      <p>{available && isAdditionalPlaceFront(front) ? "Campanhas, anúncios e indicadores desta frente no período." : meta.introduction}</p>
     </div>
     <div className="front-analysis-controls">
       <Segmented value={channelFilter} onChange={onChannelChange} options={[{ id: "all", label: "Visão geral" }, { id: "meta_ads", label: "Meta Ads" }, { id: "google_ads", label: "Google Ads" }]} />
@@ -70,20 +72,23 @@ function FrontHeader({ front, channelFilter, onChannelChange, onCompare, compare
   </div>;
 }
 
-function UnavailableFrontView({ front, range, channelFilter, onChannelChange, onCompare, compareButton, summary }: { front: PendingFront; range: DateRange; summary?: import("../types").CrmSummary } & FrontControls) {
+function UnavailableFrontView({ front, range, channelFilter, onChannelChange, onCompare, compareButton, summary, source }: { front: AdditionalPlaceFront; range: DateRange; summary?: import("../types").CrmSummary; source?: DashboardData } & FrontControls) {
   const [chartMode, setChartMode] = useState<"daily" | "weekly" | "monthly">("daily");
   const meta = commercialFronts[front];
   const empty = <div className="empty-state">Dados ainda não disponíveis para esta frente.</div>;
   return <div className="view-enter" data-testid="unavailable-front" data-front={front}>
     <FrontHeader front={front} channelFilter={channelFilter} onChannelChange={onChannelChange} onCompare={onCompare} compareButton={compareButton} />
-    <div className="demo-note" role="status"><Info size={15} /><span>Dados ainda não disponíveis para esta frente.</span></div>
+    <div className="demo-note" role="status"><Info size={15} />
+      {source?.isError ? <span>Falha ao consultar os dados de mídia desta frente. <button type="button" className="secondary-button" onClick={source.refetch}>Tentar novamente</button></span>
+        : <span>{source?.isLoading ? "Carregando os dados de mídia desta frente." : "Dados ainda não disponíveis para esta frente."}</span>}
+    </div>
     <div className="unavailable-sections">
       <details className="unavailable-section">
         <summary><span>Indicadores de mídia<small>Sem dados associados · expandir para consultar as seções</small></span><ChevronDown size={16} aria-hidden /></summary>
         <div className="unavailable-section-content">
           <div className="grid grid-6 kpi-grid-empty">
             <Kpi label="Investimento" value={null} format={money} accent={meta.accent} icon={<Wallet size={16} />} hideDelta foot="Sem dados associados" />
-            <Kpi label="Leads" value={null} format={integer} accent={meta.accent} icon={<Target size={16} />} hideDelta foot="Sem dados associados" />
+            <Kpi label="Leads" value={null} format={conversionCount} accent={meta.accent} icon={<Target size={16} />} hideDelta foot="Sem dados associados" />
             <Kpi label="Custo por lead" value={null} format={money} accent="green" icon={<Zap size={16} />} hideDelta foot="Sem dados associados" />
             <Kpi label="Conversão clique → lead" value={null} format={percent} accent="sky" icon={<Percent size={16} />} hideDelta foot="Sem dados associados" />
             <Kpi label="Cliques" value={null} format={integer} accent="navy" icon={<MousePointerClick size={16} />} hideDelta foot="Sem dados associados" />
@@ -117,8 +122,8 @@ function UnavailableFrontView({ front, range, channelFilter, onChannelChange, on
   </div>;
 }
 
-function ConnectedFrontView({ front, data, range, onNavigate, channelFilter, onChannelChange, onCompare, compareButton }: { front: Front; data: DashboardData; range: DateRange; onNavigate: (v: AppView) => void } & FrontControls) {
-  const meta = frontMeta[front];
+function ConnectedFrontView({ front, data, range, onNavigate, channelFilter, onChannelChange, onCompare, compareButton }: { front: CommercialFront; data: DashboardData; range: DateRange; onNavigate: (v: AppView) => void } & FrontControls) {
+  const meta = commercialFronts[front];
   const colors = useChartColors();
   const goals = useGoals();
   const bundle = data[front];
@@ -169,7 +174,10 @@ const weeks = useMemo(
   );
   const monthLeads = monthRows.reduce((s, r) => s + r.leads, 0);
   const monthSpend = monthRows.reduce((s, r) => s + r.spend, 0);
-  const monthCpl = monthLeads ? monthSpend / monthLeads : 0;
+  const monthCpl = monthLeads ? monthSpend / monthLeads : null;
+  const hasGoals = front === "franchise" || front === "condominium";
+  const metaLinkClicks = totals(byChannel(filteredRows, "meta_ads")).linkClicks;
+  const previousMetaLinkClicks = totals(byChannel(filteredPrevRows, "meta_ads")).linkClicks;
   const campaigns = useMemo(
     () => data.campaigns.filter((c) => c.front === front && (channelFilter === "all" || c.channel === channelFilter)),
     [data.campaigns, front, channelFilter],
@@ -181,11 +189,11 @@ const weeks = useMemo(
 
   return (
     <div className="view-enter" key={front}>
-      <FrontHeader front={front} channelFilter={channelFilter} onChannelChange={onChannelChange} onCompare={onCompare} compareButton={compareButton} />
+      <FrontHeader front={front} channelFilter={channelFilter} onChannelChange={onChannelChange} onCompare={onCompare} compareButton={compareButton} available />
 
       <div className="grid grid-6">
   <Kpi label="Investimento" value={hasCurrentRows ? filteredCurrent.spend : null} previous={hasPreviousRows ? filteredPrevious.spend : null} format={money} accent={meta.accent} icon={<Wallet size={16} />} spark={series.map((d) => d.spend)} />
-  <Kpi label={`Leads (${meta.leadWord})`} value={hasCurrentRows ? filteredCurrent.leads : null} previous={hasPreviousRows ? filteredPrevious.leads : null} format={integer} accent={meta.accent} icon={<Target size={16} />} spark={series.map((d) => d.leads)} />
+  <Kpi label={meta.leadWord === "leads" ? "Leads" : `Leads (${meta.leadWord})`} value={hasCurrentRows ? filteredCurrent.leads : null} previous={hasPreviousRows ? filteredPrevious.leads : null} format={conversionCount} accent={meta.accent} icon={<Target size={16} />} spark={series.map((d) => d.leads)} />
   <Kpi label="Custo por lead" value={filteredCurrent.cpl} previous={filteredPrevious.cpl} format={money} accent="green" icon={<Zap size={16} />} lowerIsBetter spark={series.flatMap((d) => d.cpl == null ? [] : [d.cpl])} />
   <Kpi label="Conversão clique → lead" value={filteredCurrent.conv_rate} previous={filteredPrevious.conv_rate} format={percent} accent="sky" icon={<Percent size={16} />} />
   <Kpi label="Cliques" value={hasCurrentRows ? filteredCurrent.clicks : null} previous={hasPreviousRows ? filteredPrevious.clicks : null} format={integer} accent="navy" icon={<MousePointerClick size={16} />} spark={series.map((d) => d.clicks)} />
@@ -212,12 +220,12 @@ const weeks = useMemo(
           </div>
           <div className="legend" style={{ marginTop: 8 }}><span><i style={{ background: colors.gold }} />Leads</span><span><i style={{ background: colors.green }} />Investimento</span></div>
         </Panel>
-        <Panel title="Metas do mês" description={`Dia ${month.elapsed} de ${month.daysInMonth} · projeção linear`}>
-          <div className="pacing-list">
+        <Panel title={hasGoals ? "Metas do mês" : "Eficiência de mídia"} description={hasGoals ? `Dia ${month.elapsed} de ${month.daysInMonth} · projeção linear` : undefined}>
+          {hasGoals && <div className="pacing-list">
             <Pacing label={`Leads · ${meta.short}`} actual={monthLeads} goal={front === "franchise" ? goals.leads_franchise : goals.leads_condominium} ratio={month.ratio} color={meta.color} format={integer} />
             <Pacing label="CPL (quanto menor, melhor)" actual={monthCpl} goal={front === "franchise" ? goals.cpl_franchise : goals.cpl_condominium} ratio={1} color="var(--green)" format={money} lowerIsBetter />
             <Pacing label="Fatia da verba total" actual={monthSpend} goal={goals.media_budget * (front === "franchise" ? 0.7 : 0.3)} ratio={month.ratio} color={meta.color} format={money} lowerIsBetter />
-          </div>
+          </div>}
           <div className="grid grid-2" style={{ gap: 10, marginTop: 16 }}>
             <MiniStat
               label="CPC"
@@ -243,6 +251,8 @@ const weeks = useMemo(
                 />
               }
             />
+            <MiniStat label="CPM" value={filteredCurrent.cpm} format={money} delta={<Delta lowerIsBetter current={filteredCurrent.cpm} previous={filteredPrevious.cpm} />} />
+            {channelFilter !== "google_ads" && <MiniStat label="Cliques no link · Meta" value={metaLinkClicks ?? null} format={integer} delta={<Delta current={metaLinkClicks} previous={previousMetaLinkClicks} />} />}
           </div>
         </Panel>
       </div>
@@ -257,7 +267,7 @@ const weeks = useMemo(
                 <CartesianGrid stroke={colors.grid} vertical={false} />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: colors.tick, fontSize: 10 }} />
                 <YAxis tickLine={false} axisLine={false} tick={{ fill: colors.tick, fontSize: 10 }} />
-                <Tooltip content={<ChartTip format={integer} />} cursor={{ fill: "rgba(255,255,255,.04)" }} />
+                <Tooltip content={<ChartTip format={conversionCount} />} cursor={{ fill: "rgba(255,255,255,.04)" }} />
                 <Bar dataKey="Leads" fill={accentHex} radius={[6, 6, 0, 0]} maxBarSize={30} isAnimationActive animationDuration={1200} />
               </BarChart>
             </ResponsiveContainer>
@@ -265,7 +275,7 @@ const weeks = useMemo(
         </Panel>
       </div>
 
-      <DetailExplorer front={front} range={range} channelFilter={channelFilter} campaigns={campaigns} />
+      <DetailExplorer front={front} range={range} channelFilter={channelFilter} campaigns={campaigns} classifiedAds={data.classifiedAds} dataAvailable />
 
       <CreativeSection key={`${front}:${range.start}:${range.end}`} front={front} creatives={data.creatives} />
 
@@ -280,7 +290,7 @@ const weeks = useMemo(
   );
 }
 
-export function CreativeSection({ creatives, front }: { creatives: Creative[]; front?: Front }) {
+export function CreativeSection({ creatives, front }: { creatives: Creative[]; front?: CommercialFront }) {
   const rankings = useMemo(() => ({
     video: front ? rankCreatives(creatives, front, "video") : [],
     static: front ? rankCreatives(creatives, front, "static") : [],
@@ -309,7 +319,7 @@ export function CreativeRanking({ creatives, emptyLabel = "Nenhum criativo de Me
       <div id="creative-ranking-grid" className="creative-grid">
         {visible.map((creative, index) => (
           <CreativeCard
-            key={creative.id}
+            key={creative.key ?? creative.id}
             c={creative}
             rank={index + 1}
             revealed={index >= CREATIVE_RANKING_PREVIEW}
@@ -338,7 +348,7 @@ function ChannelCard({ name, chip, rows, previousRows }: { name: string; chip: s
   const p = previousRows.length ? totals(previousRows) : null;
   return (
     <Panel className="channel-card" title={name} badge={<span className={`chip ${chip}`}>{chip === "meta" ? "Meta" : "Google"}</span>}>
-      <div className="front-main" style={{ marginTop: 4 }}><strong style={{ fontSize: 32 }}><AnimatedNumber value={t?.leads} format={integer} /></strong><small>leads</small><span style={{ marginLeft: "auto" }}><Delta current={t?.leads} previous={p?.leads} /></span></div>
+      <div className="front-main" style={{ marginTop: 4 }}><strong style={{ fontSize: 32 }}><AnimatedNumber value={t?.leads} format={conversionCount} /></strong><small>leads</small><span style={{ marginLeft: "auto" }}><Delta current={t?.leads} previous={p?.leads} /></span></div>
       <div className="front-meta" style={{ marginTop: 14 }}>
         <div><small>Investimento</small><b>{money(t?.spend)}</b></div>
         <div><small>CPL</small><b style={{ color: chip === "meta" ? "var(--sky-text)" : "var(--green-text)" }}>{money(t?.cpl)}</b></div>
@@ -403,7 +413,7 @@ export function CreativeCard({ c, rank, revealed = false }: { c: Creative; rank:
           <small title={c.headline}>{c.headline}</small>
         </div>
         <div className="creative-stats">
-          <div><b>{integer(c.leads)}</b><span>leads</span></div>
+          <div><b>{conversionCount(c.leads)}</b><span>leads</span></div>
           <div><b>{money(c.cpl).replace(",00", "")}</b><span>CPL</span></div>
           <div><b>{c.hook_rate != null ? percent(c.hook_rate) : percent(c.ctr)}</b><span>{c.hook_rate != null ? "hook" : "CTR"}</span></div>
         </div>

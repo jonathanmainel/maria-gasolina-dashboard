@@ -1,6 +1,6 @@
 import { TableViewport } from "./ui/table-viewport";
 import { useMemo, useState } from "react";
-import { integer, money, percent } from "../lib/format";
+import { conversionCount, integer, money, percent } from "../lib/format";
 import { ExpandableTableFooter, useExpandableRows } from "./ui/expandable-table";
 import type { CampaignRow } from "../types";
 
@@ -49,7 +49,7 @@ export function CampaignTable({ campaigns, emptyLabel = "Nenhuma campanha com da
           <thead><tr>{th("name", "Campanha", true)}<th>Canal</th><th>Status</th>{th("spend", "Investimento")}{th("impressions", "Impressões")}{th("clicks", "Cliques")}{th("ctr", "CTR")}{th("leads", "Leads")}{th("cpl", "CPL")}</tr></thead>
           <tbody>
             {rows.visibleRows.map((c) => (
-              <tr key={c.id}>
+              <tr key={c.key ?? `${c.channel}:${c.id}:${c.front}`}>
                 <td className="name-cell">
                   <div className="entity-name">
                     <span>
@@ -60,7 +60,7 @@ export function CampaignTable({ campaigns, emptyLabel = "Nenhuma campanha com da
                 </td>
                 <td><span className={`chip ${c.channel === "meta_ads" ? "meta" : "google"}`}>{c.channel === "meta_ads" ? "Meta" : "Google"}</span></td>
                 <td><span className={`status ${c.status}`}><i />{statusLabel[c.status]}</span></td>
-                <td>{money(c.spend)}</td><td>{integer(c.impressions)}</td><td>{integer(c.clicks)}</td><td>{percent(c.ctr)}</td><td><b style={{ color: "var(--text)" }}>{integer(c.leads)}</b></td><td>{money(c.cpl)}</td>
+                <td>{money(c.spend)}</td><td>{integer(c.impressions)}</td><td>{integer(c.clicks)}</td><td>{percent(c.ctr)}</td><td><b style={{ color: "var(--text)" }}>{conversionCount(c.leads)}</b></td><td>{money(c.cpl)}</td>
               </tr>
             ))}
           </tbody>
@@ -68,13 +68,13 @@ export function CampaignTable({ campaigns, emptyLabel = "Nenhuma campanha com da
       </TableViewport>
       <div className="mobile-rows">
         {rows.visibleRows.map((c) => (
-          <div className="mobile-row" key={c.id}>
-            <div className="mobile-primary"><strong>{c.name}</strong><b>{integer(c.leads)} leads</b></div>
+          <div className="mobile-row" key={c.key ?? `${c.channel}:${c.id}:${c.front}`}>
+            <div className="mobile-primary"><strong>{c.name}</strong><b>{conversionCount(c.leads)} leads</b></div>
             <div className="mobile-details"><span>Invest. <b>{money(c.spend)}</b></span><span>CPL <b>{money(c.cpl)}</b></span><span>CTR <b>{percent(c.ctr)}</b></span><span>Cliques <b>{integer(c.clicks)}</b></span></div>
           </div>
         ))}
       </div>
-      <ExpandableTableFooter rows={rows} summary={`${integer(campaigns.reduce((s, c) => s + c.leads, 0))} leads`} />
+      <ExpandableTableFooter rows={rows} summary={`${conversionCount(campaigns.reduce((s, c) => s + c.leads, 0))} leads`} />
     </div>
   );
 }
