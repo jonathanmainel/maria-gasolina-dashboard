@@ -37,7 +37,10 @@ for(const theme of ['dark','light'])for(const [width,height] of sizes)test(`goal
  for(let i=0;i<total;i++){
   const slide=page.locator('.present-slide'),id=await slide.getAttribute('data-slide'),kind=await slide.getAttribute('data-kind');
   if(kind==='pacing'||kind==='front'){
-   await pacingFits(page.locator('.present .pacing'));
+   if(id==='condominium'){
+    await expect(slide.getByText('CPL em relação ao alvo', {exact:true})).toBeVisible();
+    await expect(slide.locator('.pacing')).toHaveCount(0);
+   }else await pacingFits(page.locator('.present .pacing'));
    if(kind==='pacing')labels.push(...await page.locator('.pacing-label').allTextContents());
    await page.screenshot({path:info.outputPath(`present-${width}-${theme}-${id}.png`),animations:'disabled'});
   }

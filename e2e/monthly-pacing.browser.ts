@@ -175,10 +175,12 @@ test("updates the civil month at midnight and preserves the mobile and tablet la
   await expect(panel(page)).toContainText("Dia 2 de 31");
   await expect(pacing(page, "Verba de mídia")).toContainText(cash(11780));
   await page.setViewportSize({ width: 820, height: 1024 });
+  await panel(page).evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
   await panel(page).screenshot({ path: info.outputPath("tablet-segundo-dia.png") });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 
-  await page.clock.fastForward(30 * 24 * 60 * 60 * 1000);
+  await page.clock.setSystemTime(new Date("2027-01-01T03:01:00Z"));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(pacing(page, "Verba de mídia")).toContainText("Dados de mídia ainda não sincronizados para este mês.");
   await expect(pacing(page, "Verba de mídia").locator(".pacing-values b")).toHaveText("—");
   await expect(panel(page).locator(".pacing-projection")).toHaveCount(0);
