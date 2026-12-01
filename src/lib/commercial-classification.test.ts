@@ -28,6 +28,9 @@ describe("resolução de frente", () => {
     expect(resolveCommercialFront({ ...meta, campaign, group, ad: { name: "HOSPITAL" } })).toEqual({ front: "hospital", conflict: true });
     expect(resolveCommercialFront({ ...meta, campaign, group: { name: "EMPRESA" }, ad: { name: "Criativo" } }).front).toBe("company");
     expect(resolveCommercialFront({ ...meta, campaign, group: { name: "Sem segmento" } }).front).toBe("condominium");
+    const places = { name: "PLACES - CRIATIVOS NOVOS" };
+    expect(resolveCommercialFront({ ...meta, campaign: places, ad: { name: "[FRANQ]" } })).toEqual({ front: "franchise", conflict: true });
+    expect(resolveCommercialFront({ ...meta, campaign: places, ad: { name: "[HOSP]" } })).toEqual({ front: "hospital", conflict: false });
   });
 
   it("protege uma associação confirmada e limita o ID à conta e ao tipo", () => {

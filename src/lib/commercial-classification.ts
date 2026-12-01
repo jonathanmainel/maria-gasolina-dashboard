@@ -88,7 +88,7 @@ export function resolveCommercialFront(input: CommercialInput, overrides = confi
   });
   return {
     front: chosen ?? (knownPlaces ? "places_unassigned" : "unclassified"),
-    conflict: ambiguous || votes.size > 1,
+    conflict: ambiguous || votes.size > 1 || (chosen === "franchise" && knownPlaces),
   } as const;
 }
 
