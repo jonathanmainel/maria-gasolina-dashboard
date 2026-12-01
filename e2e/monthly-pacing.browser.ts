@@ -58,7 +58,7 @@ async function serveMetrics(context: BrowserContext, baseURL: string | undefined
     if (name === "request-dashboard-sync") {
       if (request.method() !== "OPTIONS" && request.postDataJSON()?.action !== "status") throw Error("Fixture coverage must be read-only");
       return respond({ client_id: 1, role: "viewer", can_request: false, server_time: "2026-12-02T15:00:00Z", today: "2026-12-02", requested_runs: [],
-        sources: [{ source: "meta_ads", accounts: [{ account_id: "m" }] }, { source: "google_ads", accounts: [{ account_id: "g" }] }]
+        sources: [{ source: "meta_ads", accounts: [{ account_id: "m", last_data_date: "2026-12-01" }] }, { source: "google_ads", accounts: [{ account_id: "g", last_data_date: "2026-12-01" }] }]
           .map(source => ({ ...source, enabled: true, latest_run: null, last_success_at: null, available_through: "2026-12-01", missing_accounts: 0, next_manual_at: null })),
       });
     }
@@ -177,4 +177,10 @@ test("updates the civil month at midnight and preserves the mobile and tablet la
   await page.setViewportSize({ width: 820, height: 1024 });
   await panel(page).screenshot({ path: info.outputPath("tablet-segundo-dia.png") });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+
+  await page.clock.fastForward(30 * 24 * 60 * 60 * 1000);
+  await expect(pacing(page, "Verba de mídia")).toContainText("Dados de mídia ainda não sincronizados para este mês.");
+  await expect(pacing(page, "Verba de mídia").locator(".pacing-values b")).toHaveText("—");
+  await expect(panel(page).locator(".pacing-projection")).toHaveCount(0);
+  await expect(card(page, "Investimento em mídia").locator(".period-comparison-reference")).toHaveText(`${cash(380)} em 01/12/2026`);
 });

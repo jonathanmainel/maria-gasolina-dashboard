@@ -7,6 +7,8 @@ import { demoPacingCoverage, paidPacingCoverage, type PaidCoverageRow } from "./
 import { shiftReportingDay } from "./reporting-period";
 import type { DateRange, FrontDaily } from "../types";
 
+export type PaidPacingState = ReturnType<typeof usePaidPacingCoverage>;
+
 export function usePaidPacingCoverage(range: DateRange, rows: FrontDaily[], enabled: boolean) {
   const { session } = useAuth();
   const userId: string | undefined = session?.user?.id;
@@ -26,14 +28,18 @@ export function usePaidPacingCoverage(range: DateRange, rows: FrontDaily[], enab
     },
     enabled: enabledForPaidData, retry: false, refetchInterval: 5 * 60_000,
   });
+  const accounts = useMemo(() => status.data?.sources.flatMap(({ source, accounts }) => source === "ga4" ? [] :
+    (accounts ?? []).map(account => ({ source, accountId: account.account_id, latestDate: account.last_data_date }))) ?? [], [status.data]);
   const coverage = useMemo(() => {
     if (!enabled) return undefined;
     if (isDemoMode) return demoPacingCoverage(range, rows);
     if (status.isError || daily.isError || !status.data || !daily.data) return undefined;
-    const accounts = status.data.sources.flatMap(({ source, accounts }) => source === "ga4" ? [] :
-      (accounts ?? []).map(account => ({ source, accountId: account.account_id })));
     return paidPacingCoverage(range, rows, daily.data, accounts);
-  }, [range, rows, enabled, status.data, status.isError, daily.data, daily.isError]);
+  }, [range, rows, enabled, accounts, status.data, status.isError, daily.data, daily.isError]);
 
-  return { coverage, isLoading: enabledForPaidData && (status.isPending || daily.isPending) };
+  return {
+    coverage,
+    isLoading: enabledForPaidData && (status.isPending || daily.isPending),
+    awaitingSync: enabled && !isDemoMode && !status.isError && accounts.some(account => !account.latestDate || account.latestDate < range.start),
+  };
 }

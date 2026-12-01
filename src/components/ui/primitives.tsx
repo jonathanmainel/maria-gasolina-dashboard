@@ -1,7 +1,7 @@
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { animate, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { delta } from "../../lib/format";
+import { delta, percent } from "../../lib/format";
 import { pacingAttainment, type MonthlyProjection, type PacingKind } from "../../lib/monthly-pacing";
 import { ComparisonReference, usePeriodComparison } from "./period-comparison";
 
@@ -205,7 +205,7 @@ export function Pacing({ label, actual, goal, color, format, kind = "count", pro
       <div className="pacing-foot">
         {actual == null && <span>{absence}</span>}
         {attainment != null && <span>{Math.round(attainment)}% da meta{over && ` · ${overflowLabel}`}</span>}
-        {projection && <span className="pacing-projection" title={`${projection.completeDays} dias completos confirmados. Extrapolação linear do realizado nesses dias.`}>
+        {projection && <span className="pacing-projection" title={`Extrapolação linear dos dias completos confirmados.${projection.deviation == null ? "" : ` Desvio em relação à meta de ${percent(projection.deviation)}.`}`}>
           {status && <b style={{ color: statusColor }}>{pacingStatusLabel[status]} · </b>}projeção {format(projection.projected)}
           <small> · {projection.completeDays} {projection.completeDays === 1 ? "dia confirmado" : "dias confirmados"}</small>
         </span>}

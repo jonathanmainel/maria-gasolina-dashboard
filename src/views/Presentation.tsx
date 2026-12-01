@@ -4,7 +4,7 @@ import { lazy, Suspense } from "react";
 const BrazilMap = lazy(() => import("../components/three/BrazilMap").then((m) => ({ default: m.BrazilMap })));
 import { AnimatedNumber, Funnel, Kpi, Pacing, Ring } from "../components/ui/primitives";
 import { MonthlyPacing } from "../components/MonthlyPacing";
-import type { PacingCoverage } from "../lib/monthly-pacing";
+import type { PaidPacingState } from "../lib/use-paid-pacing-coverage";
 import { brandLogoUrl } from "../lib/app-path";
 import { isDemoMode } from "../lib/api";
 import { compact, conversionCount, integer, money, percent, shortDate } from "../lib/format";
@@ -27,7 +27,7 @@ import { exampleCrmSummary } from "../lib/commercial-examples";
 
 const SLIDE_MS = 14000;
 
-export function Presentation({ data, range, periodNote, showMonthlyPacing = true, pacing, onExit, commercialDemo = false, onCommercialDemoChange, salesFront, onSalesFrontChange }: { data: DashboardData; range: DateRange; periodNote?: string; showMonthlyPacing?: boolean; pacing?: { coverage?: PacingCoverage; isLoading: boolean }; onExit: () => void; commercialDemo?: boolean; onCommercialDemoChange?: (next: boolean) => void; salesFront?: CommercialFront; onSalesFrontChange?: (next: CommercialFront) => void }) {
+export function Presentation({ data, range, periodNote, showMonthlyPacing = true, pacing, onExit, commercialDemo = false, onCommercialDemoChange, salesFront, onSalesFrontChange }: { data: DashboardData; range: DateRange; periodNote?: string; showMonthlyPacing?: boolean; pacing?: PaidPacingState; onExit: () => void; commercialDemo?: boolean; onCommercialDemoChange?: (next: boolean) => void; salesFront?: CommercialFront; onSalesFrontChange?: (next: CommercialFront) => void }) {
   const [viewport, setViewport] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
@@ -83,7 +83,7 @@ export function Presentation({ data, range, periodNote, showMonthlyPacing = true
       <button type="button" className="icon-button" onClick={onExit} aria-label="Sair da apresentação"><X size={18} /></button>
     </header>
     <div className="present-slide" data-slide={slide.id} data-kind={slide.kind} key={slide.id}>
-      {slide.kind === 'executive' && <ExecutiveSlide data={data} />}{slide.kind === 'pacing' && <MonthlyPacing data={data} range={range} coverage={pacing?.coverage} coverageLoading={pacing?.isLoading} page={{ offset: slide.offset ?? 0, count: slide.count ?? 5 }} />}
+      {slide.kind === 'executive' && <ExecutiveSlide data={data} />}{slide.kind === 'pacing' && <MonthlyPacing data={data} range={range} pacing={pacing} page={{ offset: slide.offset ?? 0, count: slide.count ?? 5 }} />}
       {slide.kind === 'front' && <FrontSlide data={data} range={range} front={slide.front! as Front} goals={goals} />}
       {slide.kind === 'creatives' && <section className="presentation-creatives" aria-label={`${slide.category === "video" ? "Vídeos" : "Estáticos"} por leads`} data-category={slide.category}><div className="creative-grid" style={{gridTemplateColumns: `repeat(${slide.count}, minmax(0, 1fr))`}}>{rankCreatives(data.creatives, slide.front! as Front, slide.category).slice(slide.offset, (slide.offset ?? 0) + slide.count!).map((c, i) => <CreativeCard key={c.key ?? c.id} c={c} rank={(slide.offset ?? 0) + i + 1} />)}</div></section>}
       {slide.kind === 'crm' && <CommercialSlide data={data} range={range} front={slide.front!} illustrative={illustrative} offset={slide.offset!} count={slide.count!} onFrontChange={front => { onSalesFrontChange?.(front); setIndex(slides.findIndex(item => item.id === `${front}-crm-0`)); }} />}

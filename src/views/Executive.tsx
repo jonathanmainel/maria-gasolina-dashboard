@@ -4,7 +4,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { AnimatedNumber, BarList, ChartTip, Delta, Kpi, Panel, Segmented, Sparkline, useTilt } from "../components/ui/primitives";
 import { ComparisonReference, usePeriodComparison } from "../components/ui/period-comparison";
 import { MonthlyPacing } from "../components/MonthlyPacing";
-import type { PacingCoverage } from "../lib/monthly-pacing";
+import type { PaidPacingState } from "../lib/use-paid-pacing-coverage";
 import { CampaignTable } from "../components/CampaignTable";
 import { CommercialCoverage } from "../components/CommercialCoverage";
 import { NetworkHero } from "../components/NetworkHero";
@@ -14,7 +14,7 @@ import { byChannel, dailySeries, totals } from "../lib/metrics";
 import { frontMeta, useChartColors, type DashboardData } from "../lib/use-dashboard";
 import type { AppView, DateRange } from "../types";
 
-export function ExecutiveView({ data, range, onNavigate, showMonthlyPacing = true, pacing }: { data: DashboardData; range: DateRange; onNavigate: (v: AppView) => void; showMonthlyPacing?: boolean; pacing?: { coverage?: PacingCoverage; isLoading: boolean } }) {
+export function ExecutiveView({ data, range, onNavigate, showMonthlyPacing = true, pacing }: { data: DashboardData; range: DateRange; onNavigate: (v: AppView) => void; showMonthlyPacing?: boolean; pacing?: PaidPacingState }) {
   const colors = useChartColors();
   const [metric, setMetric] = useState<"leads" | "spend" | "cpl">("leads");
   const organicTilt = useTilt<HTMLElement>(6);
@@ -102,7 +102,7 @@ export function ExecutiveView({ data, range, onNavigate, showMonthlyPacing = tru
 
       <div className={showMonthlyPacing ? "grid grid-hero" : "grid"} style={{ marginTop: 14 }}>
         <NetworkHero />
-        {showMonthlyPacing && <MonthlyPacing data={data} range={range} coverage={pacing?.coverage} coverageLoading={pacing?.isLoading} />}
+        {showMonthlyPacing && <MonthlyPacing data={data} range={range} pacing={pacing} />}
       </div>
 
       <div className="section-title" style={{ marginTop: 22 }}>
