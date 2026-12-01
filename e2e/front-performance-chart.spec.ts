@@ -152,6 +152,7 @@ test("mensal com um único agrupamento mantém o investimento visível", async (
 for (const front of ["company", "gym", "hospital"]) {
   test(`${front}: título atualizado, escalas e estado vazio preservado`, async ({ page }) => {
     await page.goto(`/dashboard/maria-gasolina?demo=1&view=${front}`);
+    await page.getByTestId("unavailable-front").locator("summary").filter({ hasText: "Indicadores de mídia" }).click();
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     for (const mode of ["Diário", "Semanal", "Mensal"] as const) {
       await panel(page).getByRole("tab", { name: mode, exact: true }).click();
