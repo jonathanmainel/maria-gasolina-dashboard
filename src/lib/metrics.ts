@@ -115,9 +115,3 @@ export function monthProgress(range: DateRange) {
   const elapsed = end.getDate();
   return { daysInMonth, elapsed, ratio: elapsed / daysInMonth };
 }
-
-export function pacing(actual: number, goal: number, ratio: number) {
-  const expected = goal * ratio;
-  const projected = ratio > 0 ? actual / ratio : 0;
-  return { expected, projected, attainment: goal ? (actual * 100) / goal : null, delta: expected ? ((actual - expected) * 100) / expected : null };
-}

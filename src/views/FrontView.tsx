@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnimatedNumber, BarList, ChartTip, Delta, Kpi, Pacing, Panel, Segmented, Skeleton, useTilt } from "../components/ui/primitives";
 import { compact, conversionCount, integer, money, percent } from "../lib/format";
+import { ComparisonReference, usePeriodComparison } from "../components/ui/period-comparison";
 import { useGoals } from "../lib/goals";
 import { byChannel, dailySeries, monthProgress, totals, weeklySeries } from "../lib/metrics";
 import { CREATIVE_RANKING_LIMIT, CREATIVE_RANKING_PREVIEW, creativeCategory, rankCreatives, type CreativeCategory } from "../lib/creatives";
@@ -42,7 +43,8 @@ export function FrontView({ front, data, range, onNavigate }: FrontViewProps) {
   const comparing = comparisonOrigin === front && isPlaceFront(front);
   const controls: FrontControls = { channelFilter, onChannelChange: setChannelFilter, compareButton, onCompare: isPlaceFront(front) ? () => setComparisonOrigin(front) : undefined };
   if (!isAdditionalPlaceFront(front) && !data) throw new Error("Uma frente conectada precisa dos dados do dashboard.");
-  const available = !!data?.[front]?.rows.length || !!data?.[front]?.prevRows.length;
+  const { enabled: comparePeriods } = usePeriodComparison();
+  const available = !!data?.[front]?.rows.length || (comparePeriods && !!data?.[front]?.prevRows.length);
   const showUnavailable = isAdditionalPlaceFront(front) && !available;
   const blocked = !showUnavailable && Boolean(data?.isError || data?.isLoading);
   return <>
@@ -220,39 +222,17 @@ const weeks = useMemo(
           </div>
           <div className="legend" style={{ marginTop: 8 }}><span><i style={{ background: colors.gold }} />Leads</span><span><i style={{ background: colors.green }} />Investimento</span></div>
         </Panel>
-        <Panel title={hasGoals ? "Metas do mês" : "Eficiência de mídia"} description={hasGoals ? `Dia ${month.elapsed} de ${month.daysInMonth} · projeção linear` : undefined}>
+        <Panel title={hasGoals ? "Metas do mês" : "Eficiência de mídia"} description={hasGoals ? `Dia ${month.elapsed} de ${month.daysInMonth}` : undefined}>
           {hasGoals && <div className="pacing-list">
-            <Pacing label={`Leads · ${meta.short}`} actual={monthLeads} goal={front === "franchise" ? goals.leads_franchise : goals.leads_condominium} ratio={month.ratio} color={meta.color} format={integer} />
-            <Pacing label="CPL (quanto menor, melhor)" actual={monthCpl} goal={front === "franchise" ? goals.cpl_franchise : goals.cpl_condominium} ratio={1} color="var(--green)" format={money} lowerIsBetter />
-            <Pacing label="Fatia da verba total" actual={monthSpend} goal={goals.media_budget * (front === "franchise" ? 0.7 : 0.3)} ratio={month.ratio} color={meta.color} format={money} lowerIsBetter />
+            {front === "franchise" && <Pacing label="Leads · Expansão" actual={monthLeads} goal={data.configuredGoals?.leads_franchise} ratio={month.ratio} color={meta.color} format={conversionCount} />}
+            <Pacing label="CPL (quanto menor, melhor)" actual={monthCpl} goal={front === "franchise" ? goals.cpl_franchise : goals.cpl_condominium} ratio={1} color="var(--green)" format={money} kind="limit" />
+            <Pacing label="Fatia da verba total" actual={monthSpend} goal={goals.media_budget * (front === "franchise" ? 0.7 : 0.3)} ratio={month.ratio} color={meta.color} format={money} kind="budget" />
           </div>}
           <div className="grid grid-2" style={{ gap: 10, marginTop: 16 }}>
-            <MiniStat
-              label="CPC"
-              value={filteredCurrent.cpc}
-              format={money}
-              delta={
-                <Delta
-                  current={filteredCurrent.cpc}
-                  previous={filteredPrevious.cpc}
-                  lowerIsBetter
-                />
-              }
-            />
-
-            <MiniStat
-              label="CTR"
-              value={filteredCurrent.ctr}
-              format={percent}
-              delta={
-                <Delta
-                  current={filteredCurrent.ctr}
-                  previous={filteredPrevious.ctr}
-                />
-              }
-            />
-            <MiniStat label="CPM" value={filteredCurrent.cpm} format={money} delta={<Delta lowerIsBetter current={filteredCurrent.cpm} previous={filteredPrevious.cpm} />} />
-            {channelFilter !== "google_ads" && <MiniStat label="Cliques no link · Meta" value={metaLinkClicks ?? null} format={integer} delta={<Delta current={metaLinkClicks} previous={previousMetaLinkClicks} />} />}
+            <MiniStat label="CPC" value={filteredCurrent.cpc} previous={filteredPrevious.cpc} format={money} lowerIsBetter />
+            <MiniStat label="CTR" value={filteredCurrent.ctr} previous={filteredPrevious.ctr} format={percent} />
+            <MiniStat label="CPM" value={filteredCurrent.cpm} previous={filteredPrevious.cpm} format={money} lowerIsBetter />
+            {channelFilter !== "google_ads" && <MiniStat label="Cliques no link · Meta" value={metaLinkClicks ?? null} previous={previousMetaLinkClicks} format={integer} />}
           </div>
         </Panel>
       </div>
@@ -349,6 +329,7 @@ function ChannelCard({ name, chip, rows, previousRows }: { name: string; chip: s
   return (
     <Panel className="channel-card" title={name} badge={<span className={`chip ${chip}`}>{chip === "meta" ? "Meta" : "Google"}</span>}>
       <div className="front-main" style={{ marginTop: 4 }}><strong style={{ fontSize: 32 }}><AnimatedNumber value={t?.leads} format={conversionCount} /></strong><small>leads</small><span style={{ marginLeft: "auto" }}><Delta current={t?.leads} previous={p?.leads} /></span></div>
+      <ComparisonReference previous={p?.leads} format={conversionCount} />
       <div className="front-meta" style={{ marginTop: 14 }}>
         <div><small>Investimento</small><b>{money(t?.spend)}</b></div>
         <div><small>CPL</small><b style={{ color: chip === "meta" ? "var(--sky-text)" : "var(--green-text)" }}>{money(t?.cpl)}</b></div>

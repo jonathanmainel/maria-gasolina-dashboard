@@ -1,5 +1,6 @@
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import type { DateRange } from "../types";
 
 export const money = (value: number | null | undefined) =>
   value == null
@@ -20,6 +21,13 @@ export const percent = (value: number | null | undefined) =>
 
 export const shortDate = (value: string) => format(parseISO(value), "dd/MM", { locale: ptBR });
 export const longDate = (value: string) => format(parseISO(value), "dd 'de' MMMM", { locale: ptBR });
+
+export function comparisonDateLabel(previous: DateRange, current: DateRange) {
+  const year = current.end.slice(0, 4);
+  const includeYear = [current.start, previous.start, previous.end].some(date => !date.startsWith(year));
+  const display = (date: string) => format(parseISO(date), includeYear ? "dd/MM/yyyy" : "dd/MM", { locale: ptBR });
+  return previous.start === previous.end ? `em ${display(previous.start)}` : `de ${display(previous.start)} a ${display(previous.end)}`;
+}
 
 export const dateTime = (value?: string) => {
   if (!value) return "Ainda não sincronizado";

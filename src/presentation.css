@@ -88,13 +88,13 @@ body:has(.topbar-refresh-button[aria-busy="true"]) .content-inner { opacity: .78
   .present.responsive-present .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .present.responsive-present .grid-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .present.responsive-present .kpi { padding: 10px 14px; }
-  .present.responsive-present .kpi-foot { display: none; }
+  .present.responsive-present .kpi-foot { margin-top: 4px; }
   .present.responsive-present .kpi-value { margin-top: 5px; }
 }
 @media (max-height: 640px) {
   .present.responsive-present { gap: 8px; padding: 12px 20px; }
   .present.responsive-present .kpi { padding: 8px 12px; }
-  .present.responsive-present .kpi-foot { display: none; }
+  .present.responsive-present .kpi-foot { margin-top: 3px; }
   .present.responsive-present .kpi-value { margin-top: 3px; }
   .present.responsive-present .present-top .t small { font-size: 9px; }
   .present.responsive-present .present-top .t strong { font-size: 20px; }

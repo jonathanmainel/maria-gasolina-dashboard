@@ -16,7 +16,11 @@ export function OrganicView({ data, scope, onScopeChange }: { data: DashboardDat
   const connected = data.organicOrigin === "supabase";
   const [metric, setMetric] = useState<"followers" | "reach" | "interactions">("followers");
   const cur = useMemo(() => scope === "overview" ? merge(organicSummary(data.organicRows, "instagram"), organicSummary(data.organicRows, "facebook")) : organicSummary(data.organicRows, scope), [data.organicRows, scope]);
-  const prev = useMemo(() => scope === "overview" ? merge(organicSummary(data.organicPrevRows, "instagram"), organicSummary(data.organicPrevRows, "facebook")) : organicSummary(data.organicPrevRows, scope), [data.organicPrevRows, scope]);
+  const prev = useMemo(() => {
+    const rows = data.organicPrevRows.filter(row => scope === "overview" || row.platform === scope);
+    if (!rows.length) return null;
+    return scope === "overview" ? merge(organicSummary(rows, "instagram"), organicSummary(rows, "facebook")) : organicSummary(rows, scope);
+  }, [data.organicPrevRows, scope]);
   const series = useMemo(() => {
     const map = new Map<string, { date: string; followers: number; reach: number; interactions: number; new_followers: number }>();
     data.organicRows.filter((r) => scope === "overview" || r.platform === scope).forEach((r) => {
@@ -67,18 +71,18 @@ export function OrganicView({ data, scope, onScopeChange }: { data: DashboardDat
       )}
 
       <div className="grid grid-6">
-        <Kpi label="Seguidores" value={cur.followers} previous={prev.followers} format={integer} accent="violet" icon={<Users size={16} />} spark={series.map((d) => d.followers)} />
-        <Kpi label="Novos seguidores" value={cur.new_followers} previous={prev.new_followers} format={integer} accent="violet" icon={<UserPlus size={16} />} spark={series.map((d) => d.new_followers)} />
-        <Kpi label="Crescimento no período" value={cur.growth_rate} previous={prev.growth_rate} format={percent} accent="green" icon={<TrendingUp size={16} />} />
-        <Kpi label="Taxa de engajamento" value={cur.engagement_rate} previous={prev.engagement_rate} format={percent} accent="gold" icon={<Heart size={16} />} />
-        <Kpi label="Curtidas" value={cur.likes} previous={prev.likes} format={compact} accent="red" icon={<Heart size={16} />} />
-        <Kpi label="Comentários" value={cur.comments} previous={prev.comments} format={integer} accent="sky" icon={<MessageCircle size={16} />} />
+        <Kpi label="Seguidores" value={cur.followers} previous={prev?.followers} format={integer} accent="violet" icon={<Users size={16} />} spark={series.map((d) => d.followers)} />
+        <Kpi label="Novos seguidores" value={cur.new_followers} previous={prev?.new_followers} format={integer} accent="violet" icon={<UserPlus size={16} />} spark={series.map((d) => d.new_followers)} />
+        <Kpi label="Crescimento no período" value={cur.growth_rate} previous={prev?.growth_rate} format={percent} accent="green" icon={<TrendingUp size={16} />} />
+        <Kpi label="Taxa de engajamento" value={cur.engagement_rate} previous={prev?.engagement_rate} format={percent} accent="gold" icon={<Heart size={16} />} />
+        <Kpi label="Curtidas" value={cur.likes} previous={prev?.likes} format={compact} accent="red" icon={<Heart size={16} />} />
+        <Kpi label="Comentários" value={cur.comments} previous={prev?.comments} format={integer} accent="sky" icon={<MessageCircle size={16} />} />
       </div>
       <div className="grid grid-4" style={{ marginTop: 14 }}>
-        <Kpi label="Alcance" value={cur.reach} previous={prev.reach} format={compact} accent="navy" icon={<Eye size={16} />} spark={series.map((d) => d.reach)} />
-        <Kpi label="Compartilhamentos" value={cur.shares} previous={prev.shares} format={integer} accent="navy" icon={<Send size={16} />} />
-        <Kpi label="Salvamentos" value={cur.saves} previous={prev.saves} format={integer} accent="navy" icon={<Bookmark size={16} />} />
-        <Kpi label="Mensagens diretas (DM)" value={cur.dms} previous={prev.dms} format={integer} accent="green" icon={<MessagesSquare size={16} />} />
+        <Kpi label="Alcance" value={cur.reach} previous={prev?.reach} format={compact} accent="navy" icon={<Eye size={16} />} spark={series.map((d) => d.reach)} />
+        <Kpi label="Compartilhamentos" value={cur.shares} previous={prev?.shares} format={integer} accent="navy" icon={<Send size={16} />} />
+        <Kpi label="Salvamentos" value={cur.saves} previous={prev?.saves} format={integer} accent="navy" icon={<Bookmark size={16} />} />
+        <Kpi label="Mensagens diretas (DM)" value={cur.dms} previous={prev?.dms} format={integer} accent="green" icon={<MessagesSquare size={16} />} />
       </div>
 
       <div className="grid grid-hero" style={{ marginTop: 14 }}>

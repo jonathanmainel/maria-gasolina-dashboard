@@ -166,7 +166,7 @@ export function allocatePaidMedia(campaignRows: CampaignDailyRow[], adRows: AdDa
     const campaignResolution = resolveCommercialFront({ ...parentInput, mixed });
     const category = campaignResolution.front;
     const add = (front: PaidFront, metrics: PaidMetrics, reach: number | null = null) =>
-      contributions.push({ date, channel: sample.source, campaignKey: key, front, reach, ...metrics });
+      contributions.push({ date, channel: sample.source, accountId: sample.account_id, campaignKey: key, front, reach, ...metrics });
     const reportConflict = (id: string, entity: string) => {
       if (inCurrent) conflicts.set(paidKey(key, id), { key: paidKey(key, id), campaign: label, entity, accountId: sample.account_id });
     };

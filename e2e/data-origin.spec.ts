@@ -8,7 +8,7 @@ test("origem: demonstracao identificada na Executiva e na aba Organico", async (
   await page.screenshot({ path: info.outputPath("executive-demo.png") });
   await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: "Orgânico", exact: true }).click();
   await expect(page.getByText("Dados de demonstração.", { exact: true })).toBeVisible();
-  await expect(page.getByText(/nenhum número desta seção deve ser usado em relatório/)).toBeVisible();
+  await expect(page.locator(".demo-note")).toContainText("Os valores desta seção são ilustrativos e não devem ser usados em relatórios.");
   await page.getByRole("tab", { name: "Facebook", exact: true }).click();
   await expect(page.getByRole("tab", { name: "Facebook", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Dados de demonstração.", { exact: true })).toBeVisible();

@@ -39,6 +39,7 @@ export function useDashboard(range: DateRange, enabled = true, prev = comparison
     })) as Record<CommercialFront, CrmSummary>;
     return {
       current: cur,
+      paidRows: inRange(daily, range),
       previous: before,
       all: { current: totals(cur), previous: totals(before) },
       franchise: front("franchise"),
@@ -65,10 +66,11 @@ export function useDashboard(range: DateRange, enabled = true, prev = comparison
       commercial,
       delivery: manual.data.delivery,
       goals: manual.data.goals,
+      configuredGoals: manual.configuredGoals,
       manualStorage: manual.storage,
       manualSettingsSaved: manual.hasSavedRecord,
     };
-  }, [fronts.data, organic.data, manual.data, manual.storage, manual.hasSavedRecord, commercial.entries, commercial.access, commercial.isLoading, commercial.isError, range, prev]);
+  }, [fronts.data, organic.data, manual.data, manual.configuredGoals, manual.storage, manual.hasSavedRecord, commercial.entries, commercial.access, commercial.isLoading, commercial.isError, range, prev]);
 
   return {
     ...computed,

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "./fixtures";
-const pending = "Aguardando integração com CRM Elo.";
+const pending = "Aguardando preenchimento manual.";
 const kpi = (page: Page, label: string) => page.locator(".kpi").filter({ has: page.getByText(label, { exact: true }) }).locator(".kpi-value strong");
 
 async function emptyCommercial(page: Page) {
@@ -21,7 +21,7 @@ test("CRM sem registros: estados vazios na Executiva, CRM e Apresentacao, sem af
   await expect(page.locator(".grid-6 .kpi-value strong")).toHaveText(Array(6).fill("—"));
   await expect(page.locator(".funnel3d-row-bottom b")).toHaveText(Array(10).fill("—"));
   await expect(page.locator(".funnel3d-shape")).toHaveCount(0);
-  await expect(page.getByText(pending, { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: pending })).toBeVisible();
   const manualReadouts = page.locator(".manual-readout dd");
   expect(await manualReadouts.count()).toBeGreaterThan(0);
   await expect(manualReadouts).toHaveText(Array(await manualReadouts.count()).fill("—"));

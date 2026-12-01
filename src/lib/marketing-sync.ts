@@ -56,5 +56,5 @@ export function isCoverageBehind(item: MarketingSourceStatus, today: string) {
   return item.missing_accounts > 0 || !item.available_through || item.available_through < yesterday.toISOString().slice(0, 10);
 }
 export function affectedMarketingQueries(source: MarketingSource): string[] {
-  return source === "ga4" ? ["site-overview", "site-acquisition", "site-landing-pages", "site-events", "source-freshness"] : ["fronts", "detail", "retaguarda-spend", "source-freshness"];
+  return source === "ga4" ? ["site-overview", "site-acquisition", "site-landing-pages", "site-events", "source-freshness"] : ["fronts", "monthly-paid-coverage", "detail", "retaguarda-spend", "source-freshness"];
 }

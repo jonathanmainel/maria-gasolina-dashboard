@@ -1,7 +1,9 @@
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { animate, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { delta } from "../../lib/format";
+import { pacingAttainment, type MonthlyProjection, type PacingKind } from "../../lib/monthly-pacing";
+import { ComparisonReference, usePeriodComparison } from "./period-comparison";
 
 // Número animado — conta do valor anterior até o novo valor sempre que `value` muda,
 // e conta a partir de zero na primeira renderização. Não depende de o elemento estar
@@ -56,9 +58,10 @@ export function useTilt<T extends HTMLElement>(strength = 7) {
   return { ref, onMouseMove, onMouseLeave };
 }
 
-export function Delta({ current, previous, lowerIsBetter = false, suffix = "" }: { current?: number | null; previous?: number | null; lowerIsBetter?: boolean; suffix?: string }) {
+export function Delta({ current, previous, lowerIsBetter = false, suffix = "", comparison = "period" }: { current?: number | null; previous?: number | null; lowerIsBetter?: boolean; suffix?: string; comparison?: "period" | "internal" }) {
+  const { enabled } = usePeriodComparison();
   const change = delta(current, previous);
-  if (change == null) return <span className="delta flat"><Minus size={12} strokeWidth={2.5} />s/ comparação</span>;
+  if ((comparison === "period" && !enabled) || change == null) return null;
   const up = change >= 0;
   const good = lowerIsBetter ? !up : up;
   const Icon = up ? ArrowUpRight : ArrowDownRight;
@@ -88,7 +91,7 @@ interface KpiProps {
   value: number | null | undefined;
   format: (n: number) => string;
   previous?: number | null;
-  previousLabel?: string;
+  comparison?: "period" | "internal";
   accent?: "red" | "gold" | "green" | "violet" | "sky" | "navy";
   icon?: ReactNode;
   lowerIsBetter?: boolean;
@@ -99,19 +102,25 @@ interface KpiProps {
 
 const accentColor: Record<NonNullable<KpiProps["accent"]>, string> = { red: "var(--red)", gold: "var(--gold)", green: "var(--green)", violet: "var(--violet)", sky: "var(--sky)", navy: "var(--navy)" };
 
-export function Kpi({ label, value, format, previous, previousLabel, accent = "navy", icon, lowerIsBetter, spark, foot, hideDelta }: KpiProps) {
+export function Kpi({ label, value, format, previous, comparison = "period", accent = "navy", icon, lowerIsBetter, spark, foot, hideDelta }: KpiProps) {
   const tilt = useTilt<HTMLElement>(6);
+  const period = usePeriodComparison();
+  const reference = comparison === "period" && !hideDelta && period.enabled && period.dateLabel && previous != null;
+  const hasSpark = !!spark && spark.length > 1;
   return (
     <article ref={tilt.ref} onMouseMove={tilt.onMouseMove} onMouseLeave={tilt.onMouseLeave} className={`kpi tilt ${accent} ${spark && spark.length > 1 ? "has-spark" : ""}`}>
       <div className="kpi-top"><p>{label}</p>{icon && <span className="kpi-icon">{icon}</span>}</div>
       <div className="kpi-value">
         <strong style={{ "--value-length": Math.max(1, value == null ? 1 : format(value).length) } as React.CSSProperties}><AnimatedNumber value={value} format={format} /></strong>
-        {!hideDelta && <Delta current={value} previous={previous} lowerIsBetter={lowerIsBetter} />}
+        {!hideDelta && <Delta current={value} previous={previous} lowerIsBetter={lowerIsBetter} comparison={comparison} />}
       </div>
-      <div className="kpi-foot">
-        <span>{foot ?? (previous != null && previous !== 0 ? `${previousLabel ?? format(previous)} no período anterior` : "")}</span>
-        {spark && spark.length > 1 && <Sparkline points={spark} color={accentColor[accent]} />}
-      </div>
+      {(reference || foot || hasSpark) && <div className="kpi-foot">
+        {(reference || foot) && <div className="kpi-foot-labels">
+          {reference && <ComparisonReference previous={previous} format={format} />}
+          {foot && <span>{foot}</span>}
+        </div>}
+        {hasSpark && <Sparkline points={spark!} color={accentColor[accent]} />}
+      </div>}
     </article>
   );
 }
@@ -156,30 +165,50 @@ export function Ring({ value, label, sub, color = "var(--gold)", format }: { val
   );
 }
 
-export function Pacing({ label, actual, goal, ratio, color, format, lowerIsBetter = false }: { label: string; actual: number | null; goal: number; ratio: number; color: string; format: (n: number) => string; lowerIsBetter?: boolean }) {
-  const observed = actual ?? 0;
-  const marker = Math.max(0, Math.min(1, ratio));
-  const realPct = goal ? (observed / goal) * 100 : 0;
-  const barPct = Math.max(0, Math.min(100, realPct));
-  const over = realPct > 100;
-  const expected = goal * ratio;
-  const projected = ratio > 0 ? observed / ratio : 0;
-  const ahead = lowerIsBetter ? observed <= expected : observed >= expected;
+interface PacingProps {
+  label: string;
+  actual: number | null;
+  goal?: number | null;
+  color: string;
+  format: (n: number) => string;
+  kind?: PacingKind;
+  projection?: MonthlyProjection;
+  ratio?: number;
+  absence?: string;
+}
+
+const pacingStatusLabel = { below: "Abaixo do ritmo", on: "No ritmo", above: "Acima do ritmo" };
+
+export function Pacing({ label, actual, goal, color, format, kind = "count", projection, ratio, absence = "Aguardando preenchimento manual." }: PacingProps) {
+  const goalDefined = goal != null && Number.isFinite(goal) && goal > 0;
+  const attainment = pacingAttainment(actual, goal);
+  const barPct = Math.max(0, Math.min(100, attainment ?? 0));
+  const over = attainment != null && attainment > 100;
+  const overspend = kind === "budget" || kind === "limit";
+  const overflowLabel = overspend ? "acima do limite" : "superada";
+  const marker = projection?.ratio ?? ratio;
+  const status = projection?.status;
+  const statusColor = status === "below" ? (kind === "budget" ? "var(--gold-text)" : "var(--red-text)")
+    : status === "above" && overspend ? "var(--red-text)" : "var(--green-text)";
   const [w, setW] = useState(0);
   useEffect(() => { const t = window.setTimeout(() => setW(barPct), 120); return () => window.clearTimeout(t); }, [barPct]);
   return (
     <div className="pacing" style={{ "--pc": color } as React.CSSProperties}>
       <div className="pacing-label"><i />{label}</div>
-      <div className="pacing-values"><b>{actual == null ? "—" : format(actual)}</b><span> de {format(goal)}</span></div>
-      <div className="pacing-track">
+      <div className="pacing-values"><b>{actual == null ? "—" : format(actual)}</b><span>{goalDefined ? ` de ${format(goal)}` : "Meta não definida"}</span></div>
+      <div className="pacing-track" aria-hidden>
         <div className="pacing-fill" style={{ width: `${w}%` }} />
-        {over && <div className="pacing-overflow" title="Superou a meta" />}
-        <div className="pacing-mark" style={{ left: `${Math.min(100, ratio * 100)}%` }} />
+        {over && <div className={`pacing-overflow${overspend ? " pacing-overflow-limit" : ""}`} title={overflowLabel} />}
+        {marker != null && <div className="pacing-mark" style={{ left: `${marker * 100}%` }} />}
       </div>
-      <div className="pacing-axis" style={{ gridTemplateColumns: `minmax(0, ${marker}fr) max-content minmax(0, ${1 - marker}fr)` }}><span>hoje</span></div>
+      {marker != null && <div className="pacing-axis" style={{ gridTemplateColumns: `minmax(0, ${marker}fr) max-content minmax(0, ${1 - marker}fr)` }}><span>{projection ? "ritmo esperado" : "hoje"}</span></div>}
       <div className="pacing-foot">
-        {actual == null ? <span>Aguardando preenchimento manual.</span> : <><span>{Math.round(realPct)}% da meta{over && " · superada"}</span>
-        <span style={{ color: ahead ? "var(--green-text)" : "var(--red-text)" }}>{ahead ? "no ritmo" : "abaixo do ritmo"} · projeção {format(projected)}</span></>}
+        {actual == null && <span>{absence}</span>}
+        {attainment != null && <span>{Math.round(attainment)}% da meta{over && ` · ${overflowLabel}`}</span>}
+        {projection && <span className="pacing-projection" title={`${projection.completeDays} dias completos confirmados. Extrapolação linear do realizado nesses dias.`}>
+          {status && <b style={{ color: statusColor }}>{pacingStatusLabel[status]} · </b>}projeção {format(projection.projected)}
+          <small> · {projection.completeDays} {projection.completeDays === 1 ? "dia confirmado" : "dias confirmados"}</small>
+        </span>}
       </div>
     </div>
   );
@@ -267,7 +296,7 @@ export function Funnel({ stages, color, format, dense = false, fitHeight = false
                   : s.kind === "close"
                     ? <em>parados na coluna de fechamento</em>
                     : share != null ? <em>{share > 0 && share < 1 ? "<1" : share.toFixed(0)}% do pipeline aberto</em> : null}
-                {s.previous_count != null && <Delta current={s.count} previous={s.previous_count} />}
+                {s.previous_count != null && <Delta current={s.count} previous={s.previous_count} comparison="internal" />}
               </div>
             </div>
           );

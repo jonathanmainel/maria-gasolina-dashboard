@@ -8,6 +8,8 @@ import { emptyTotals, totals } from "../lib/metrics";
 import type { DashboardData } from "../lib/use-dashboard";
 import type { CampaignRow, Front, FrontDaily } from "../types";
 import { FrontView } from "./FrontView";
+import { PeriodComparisonProvider } from "../components/ui/period-comparison";
+import { comparisonPeriod } from "../lib/reporting-period";
 
 vi.mock("../lib/supabase", () => ({ supabase: null, isSupabaseConfigured: false }));
 vi.mock("../lib/goals", () => ({ useGoals: vi.fn(() => defaultManualData.goals) }));
@@ -40,7 +42,7 @@ const data = { franchise: frontData("franchise"), condominium: frontData("condom
 
 function show(front: "franchise" | "condominium" | "company" | "gym" | "hospital", passedData: DashboardData = data) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><FrontView front={front} data={passedData} range={range} onNavigate={() => {}} /></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><PeriodComparisonProvider enabled range={range} previous={comparisonPeriod(range, "mtd").previous}><FrontView front={front} data={passedData} range={range} onNavigate={() => {}} /></PeriodComparisonProvider></QueryClientProvider>);
 }
 const kpiArticle = (name: string) => screen.getAllByText(name, { exact: true }).find((element) => element.closest(".kpi"))!.closest("article")!;
 const kpi = (name: string) => within(kpiArticle(name));
@@ -92,7 +94,7 @@ describe("compatibilidade das frentes conectadas", () => {
     expect(kpiValue("Investimento")).toBe(spend);
     expect(kpiValue(front === "franchise" ? "Leads (candidatos)" : "Leads (indicações)")).toBe(leads);
     expect(kpiValue("Custo por lead")).toBe(cpl);
-    expect(kpi("Investimento").getByText(/no período anterior/)).not.toBeNull();
+    expect(kpi("Investimento").getByText(/de 01\/08 a 30\/08/)).not.toBeNull();
     expect(screen.getAllByText(`Campanha existente ${front}`).length).toBeGreaterThan(0);
     expect(screen.queryByText(`Campanha existente ${front === "franchise" ? "condominium" : "franchise"}`)).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Meta Ads" }));

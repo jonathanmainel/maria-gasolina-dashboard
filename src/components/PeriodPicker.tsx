@@ -19,6 +19,7 @@ import { ptBR } from "date-fns/locale";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { comparisonPeriod, monthToDate, reportingToday, type PeriodPreset } from "../lib/reporting-period";
+import { comparisonDateLabel } from "../lib/format";
 import type { DateRange } from "../types";
 
 interface Props {
@@ -207,7 +208,7 @@ export function PeriodPicker({ range, comparisonEnabled, preset = "fixed", repor
           </label>
           {compare && draftPreset === "mtd" && <p>Mesmo intervalo do mês anterior. Hoje é parcial e pode sofrer alterações.</p>}
           {compare && currentDays !== previousDays && <p>Períodos com durações diferentes ({currentDays} e {previousDays} dias).</p>}
-          <p>{compare ? `Comparação: ${format(parseISO(comparisonRange.start), "dd MMM", { locale: ptBR })} a ${format(parseISO(comparisonRange.end), "dd MMM yyyy", { locale: ptBR })}` : "Comparação desativada"}</p>
+          {compare && <p>Intervalo de comparação {comparisonDateLabel(comparisonRange, draft)}</p>}
         </div>
         <button type="button" className="primary-button" onClick={apply}>Aplicar período</button>
       </div>

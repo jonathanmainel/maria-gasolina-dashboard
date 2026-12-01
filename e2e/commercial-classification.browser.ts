@@ -34,7 +34,7 @@ test("usa as mesmas parcelas classificadas nos cards, campanhas, conjuntos e cri
   await page.goto(`${url}?view=hospital`);
   await expect(kpi(page, "Investimento")).toHaveText(currency(610.62));
   await expect(kpi(page, "Leads")).toHaveText("202");
-  await expect(page.getByText(/10 no período anterior/)).toBeVisible();
+  await expect(kpi(page, "Leads").locator("xpath=ancestor::article").locator(".period-comparison-reference")).toHaveText("10 de 01/10 a 30/10");
   await expect(page.getByTestId("front-performance-chart")).toBeVisible();
   await page.getByRole("tab", { name: "Meta Ads", exact: true }).click();
   const campaign = page.getByRole("row").filter({ hasText: currentCampaignName });

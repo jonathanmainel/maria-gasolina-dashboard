@@ -263,10 +263,12 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .grid-6 .kpi-value strong { font-size: min(clamp(16px, 1.25vw, 21px), calc(150cqw / var(--value-length, 12))); }
 /* The footer owns its sparkline; wrapping cannot invade value/comparison rows. */
 .kpi-foot { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; color: var(--muted-2); font-size: 10.5px; line-height: 1.4; min-height: 14px; min-width: 0; }
-.kpi-foot > span { flex: 1 1 12ch; min-width: min-content; }
-.kpi-foot > span:empty { display: none; }
-.grid-6 .kpi-spark { flex-basis: 74px; width: 74px; height: 30px; }
-.kpi-spark { position: static; flex: 0 0 92px; margin-left: auto; width: 92px; max-width: 100%; height: 34px; opacity: .9; }
+.kpi-foot-labels { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.kpi-foot-labels > span { display: block; }
+.period-comparison-reference { color: var(--muted-2); font-size: 10.5px; overflow-wrap: anywhere; }
+.kpi-foot .period-comparison-reference { font-size: inherit; }
+.grid-6 .kpi-spark { flex-basis: min(74px, 36%); width: 74px; height: 30px; }
+.kpi-spark { position: static; flex: 0 0 min(92px, 36%); margin-left: auto; width: 92px; max-width: 100%; height: 34px; opacity: .9; }
 .delta { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px; border-radius: 999px; font-size: 10.5px; font-weight: 750; font-variant-numeric: tabular-nums; }
 .delta.up { color: var(--green-text); background: color-mix(in srgb, var(--green) 14%, transparent); }
 .delta.down { color: var(--red-text); background: color-mix(in srgb, var(--red) 14%, transparent); }
@@ -353,10 +355,12 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .pacing-track { grid-column: 1 / -1; position: relative; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: visible; }
 .pacing-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--pc, var(--navy)) 70%, transparent), var(--pc, var(--navy))); box-shadow: 0 0 14px color-mix(in srgb, var(--pc, var(--navy)) 50%, transparent); transition: width 1.2s cubic-bezier(.2,.7,.2,1); }
 .pacing-overflow { position: absolute; right: -3px; top: 50%; width: 8px; height: 8px; transform: translateY(-50%) rotate(45deg); background: var(--green); box-shadow: 0 0 10px var(--green); }
+.pacing-overflow-limit { background: var(--red); box-shadow: 0 0 10px var(--red); }
 .pacing-mark { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); opacity: .6; }
 .pacing-axis { grid-column: 1 / -1; display: grid; color: var(--muted); font-size: 9px; font-weight: 700; line-height: 1.2; }
 .pacing-axis span { grid-column: 2; }
-.pacing-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; color: var(--muted-2); font-size: 10px; }
+.pacing-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 3px 8px; color: var(--muted-2); font-size: 10px; }
+.pacing-projection small { font-size: inherit; }
 
 /* ------------------------------------------------------------- rings */
 .ring-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
@@ -1091,7 +1095,6 @@ tbody tr:hover { background: var(--surface-2); }
 .finance-card-kpis .kpi-icon { width: 28px; height: 28px; border-radius: 8px; }
 .finance-card-kpis .kpi-value { margin-top: 8px; }
 .finance-card-kpis .kpi-foot { margin-top: 7px; min-height: 0; }
-.finance-card-kpis .kpi-foot:has(> span:empty) { display: none; }
 .finance-card-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .finance-card-foot strong { color: var(--text); font-variant-numeric: tabular-nums; }
 .finance-stale { color: var(--gold-text); }

@@ -183,6 +183,7 @@ export interface FrontDaily {
   date: string;
   front: PaidFront;
   channel: Channel;
+  accountId?: string;
   spend: number;
   impressions: number;
   reach: number | null;

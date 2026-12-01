@@ -3,6 +3,8 @@ import { useState, type PropsWithChildren } from "react";
 import { useAuth } from "../auth";
 import { brandLogoUrl } from "../lib/app-path";
 import { dateTime, longDate } from "../lib/format";
+import { comparisonPeriod } from "../lib/reporting-period";
+import { PeriodComparisonProvider } from "./ui/period-comparison";
 import type { CampaignScope, DashboardView, DateRange } from "../types";
 import { PeriodPicker } from "./PeriodPicker";
 
@@ -100,7 +102,7 @@ export function DashboardShell({ range, comparisonEnabled, onPeriodApply, lastSy
           </div>
         </div>
       </header>
-      <main className={`dashboard-content ${comparisonEnabled ? "" : "comparison-hidden"}`}>{children}</main>
+      <main className="dashboard-content"><PeriodComparisonProvider enabled={comparisonEnabled} range={range} previous={comparisonPeriod(range).previous}>{children}</PeriodComparisonProvider></main>
     </div>
   );
 }

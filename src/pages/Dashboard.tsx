@@ -2,10 +2,12 @@ import { AlertCircle, Eye } from "lucide-react";
 import { comparisonPeriod, initialReportingRange, monthToDate, type PeriodPreset } from "../lib/reporting-period";
 import { useReportingToday } from "../lib/use-reporting-today";
 import { useIntradaySync } from "../lib/use-intraday-sync";
+import { usePaidPacingCoverage } from "../lib/use-paid-pacing-coverage";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Shell } from "../components/Shell";
 import { Skeleton } from "../components/ui/primitives";
+import { PeriodComparisonProvider } from "../components/ui/period-comparison";
 import { useDashboard } from "../lib/use-dashboard";
 import { commercialFronts, isPlaceFront } from "../lib/fronts";
 import type { AppView, CommercialFront, DateRange } from "../types";
@@ -39,6 +41,8 @@ export function DashboardPage() {
   useEffect(() => { if (view !== "crm") setCommercialPreview(false); }, [view]);
   const [organicScope, setOrganicScope] = useState<OrganicScope>("overview");
   const data = useDashboard(range, presenting || view !== "retaguarda", previous);
+  const showMonthlyPacing = preset === "mtd";
+  const pacing = usePaidPacingCoverage(range, data.paidRows, showMonthlyPacing && (presenting || view === "executive") && !data.isLoading && !data.isError);
 
   const setParam = useCallback((key: string, value: string | null) => {
     setSearchParams((prev) => { const next = new URLSearchParams(prev); if (value == null) next.delete(key); else next.set(key, value); return next; }, { replace: true });
@@ -62,11 +66,11 @@ export function DashboardPage() {
 
   if (presenting) {
     if (data.isLoading) return <div className="screen-state"><div className="spinner" /><p>Preparando a apresentação...</p></div>;
-    return <div className={comparisonEnabled ? "" : "comparison-hidden"}><Presentation periodNote={periodNote} data={data} range={range} onExit={onExitPresent} commercialDemo={commercialPreview} onCommercialDemoChange={setCommercialPreview} salesFront={salesFront} onSalesFrontChange={setSalesFront} /></div>;
+    return <PeriodComparisonProvider enabled={comparisonEnabled} range={range} previous={previous}><Presentation periodNote={periodNote} data={data} range={range} showMonthlyPacing={showMonthlyPacing} pacing={pacing} onExit={onExitPresent} commercialDemo={commercialPreview} onCommercialDemoChange={setCommercialPreview} salesFront={salesFront} onSalesFrontChange={setSalesFront} /></PeriodComparisonProvider>;
   }
 
   return (
-    <div className={comparisonEnabled ? "" : "comparison-hidden"}>
+    <PeriodComparisonProvider enabled={comparisonEnabled} range={range} previous={previous}>
       <Shell view={view} availableFronts={Object.values(commercialFronts).filter(front => data[front.id]?.rows.length).map(front => front.id)} onViewChange={onViewChange} range={range} reportingDay={today} preset={preset} comparisonEnabled={comparisonEnabled} onPeriodApply={(r, c, mode) => { setFixedRange(r); setPreset(mode); setComparisonEnabled(c); }} readOnly={readOnly} onPresent={onPresent} onShare={onShare}>
         {periodNote && <div className="intraday-banner" role="note">{periodNote}</div>}
         {readOnly && <div className="readonly-banner"><Eye size={16} />Você está vendo uma versão somente leitura compartilhada pela GT+. Metas e configurações ficam ocultas.</div>}
@@ -89,13 +93,13 @@ export function DashboardPage() {
           <div className="grid grid-4" role="status" aria-busy="true" aria-label={view === "settings" ? "Carregando configurações" : view === "organic" ? "Carregando dados orgânicos" : "Carregando dados do dashboard"}><Skeleton height={140} /><Skeleton height={140} /><Skeleton height={140} /><Skeleton height={140} /><Skeleton height={420} className="span-2" /><Skeleton height={420} className="span-2" /></div>
         ) : (
           <>
-            {view === "executive" && <ExecutiveView data={data} range={range} onNavigate={onViewChange} />}
+            {view === "executive" && <ExecutiveView data={data} range={range} showMonthlyPacing={showMonthlyPacing} pacing={pacing} onNavigate={onViewChange} />}
             {view === "franchise" && <FrontView front="franchise" data={data} range={range} onNavigate={onViewChange} />}
             {view === "organic" && <OrganicView data={data} scope={organicScope} onScopeChange={setOrganicScope} />}
             {view === "settings" && !readOnly && <SettingsView shareUrl={shareUrl} onPresent={onPresent} access={data.commercial?.access} />}
           </>
         )}
       </Shell>
-    </div>
+    </PeriodComparisonProvider>
   );
 }

@@ -1,34 +1,30 @@
 import { AlertTriangle, ArrowRight, BadgeDollarSign, FileSignature, PiggyBank, Target, UserPlus, Wallet, Zap } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { AnimatedNumber, BarList, ChartTip, Delta, Kpi, Pacing, Panel, Segmented, Sparkline, useTilt } from "../components/ui/primitives";
+import { AnimatedNumber, BarList, ChartTip, Delta, Kpi, Panel, Segmented, Sparkline, useTilt } from "../components/ui/primitives";
+import { ComparisonReference, usePeriodComparison } from "../components/ui/period-comparison";
+import { MonthlyPacing } from "../components/MonthlyPacing";
+import type { PacingCoverage } from "../lib/monthly-pacing";
 import { CampaignTable } from "../components/CampaignTable";
 import { CommercialCoverage } from "../components/CommercialCoverage";
 import { NetworkHero } from "../components/NetworkHero";
 import { isDemoMode } from "../lib/api";
 import { compact, conversionCount, integer, money, percent, shortDate } from "../lib/format";
-import { useGoals } from "../lib/goals";
-import { byChannel, dailySeries, monthProgress, totals } from "../lib/metrics";
+import { byChannel, dailySeries, totals } from "../lib/metrics";
 import { frontMeta, useChartColors, type DashboardData } from "../lib/use-dashboard";
 import type { AppView, DateRange } from "../types";
 
-export function ExecutiveView({ data, range, onNavigate }: { data: DashboardData; range: DateRange; onNavigate: (v: AppView) => void }) {
-  const goals = useGoals();
+export function ExecutiveView({ data, range, onNavigate, showMonthlyPacing = true, pacing }: { data: DashboardData; range: DateRange; onNavigate: (v: AppView) => void; showMonthlyPacing?: boolean; pacing?: { coverage?: PacingCoverage; isLoading: boolean } }) {
   const colors = useChartColors();
   const [metric, setMetric] = useState<"leads" | "spend" | "cpl">("leads");
   const organicTilt = useTilt<HTMLElement>(6);
-  const { all, franchise, places, instagram, facebook, delivery } = data;
+  const { all, franchise, places, instagram, facebook } = data;
   const placesTable = useRef<HTMLDetailsElement>(null);
   const series = useMemo(() => dailySeries(data.current), [data.current]);
-  const month = monthProgress(range);
-  const monthRows = useMemo(() => data.current.filter((r) => r.date.slice(0, 7) === range.end.slice(0, 7)), [data.current, range.end]);
-  const monthSpend = monthRows.reduce((s, r) => s + r.spend, 0);
-  const monthLeadsF = monthRows.filter((r) => r.front === "franchise").reduce((s, r) => s + r.leads, 0);
-  const monthLeadsC = monthRows.filter((r) => r.front === "condominium").reduce((s, r) => s + r.leads, 0);
   // Apenas fontes reais entram na visao operacional. Demonstracao exige modo explicito.
   const organicAvailable = data.organicOrigin === "supabase" || isDemoMode;
   const newFollowers = organicAvailable ? instagram.current.new_followers + facebook.current.new_followers : null;
-  const prevFollowers = organicAvailable ? instagram.previous.new_followers + facebook.previous.new_followers : null;
+  const prevFollowers = organicAvailable && data.organicPrevRows?.length ? instagram.previous.new_followers + facebook.previous.new_followers : null;
   const sparkSpend = series.map((d) => d.spend);
   const sparkLeads = series.map((d) => d.leads);
   const sparkCpl = series.flatMap((d) => d.cpl == null ? [] : [d.cpl]);
@@ -104,17 +100,9 @@ export function ExecutiveView({ data, range, onNavigate }: { data: DashboardData
         <Kpi label="Novos seguidores (IG + FB)" value={newFollowers} previous={prevFollowers} format={integer} accent="violet" icon={<UserPlus size={17} />} spark={orgSpark} hideDelta={!organicAvailable} foot={organicAvailable ? undefined : "Integração orgânica pendente"} />
       </div>
 
-      <div className="grid grid-hero" style={{ marginTop: 14 }}>
+      <div className={showMonthlyPacing ? "grid grid-hero" : "grid"} style={{ marginTop: 14 }}>
         <NetworkHero />
-        <Panel title="Ritmo do mês contra as metas" description={`Dia ${month.elapsed} de ${month.daysInMonth} · metas editáveis em Metas e ajustes`}>
-          <div className="pacing-list">
-            <Pacing label="Verba de mídia" actual={monthSpend} goal={goals.media_budget} ratio={month.ratio} color="var(--red)" format={money} lowerIsBetter />
-            <Pacing label="Leads · Franquias" actual={monthLeadsF} goal={goals.leads_franchise} ratio={month.ratio} color="var(--red)" format={integer} />
-            <Pacing label="Leads · Condomínios" actual={monthLeadsC} goal={goals.leads_condominium} ratio={month.ratio} color="var(--gold)" format={integer} />
-            <Pacing label="Posts publicados" actual={delivery.posts_published} goal={goals.posts} ratio={month.ratio} color="var(--violet)" format={integer} />
-            <Pacing label="Stories publicados" actual={delivery.stories_published} goal={goals.stories} ratio={month.ratio} color="var(--violet)" format={integer} />
-          </div>
-        </Panel>
+        {showMonthlyPacing && <MonthlyPacing data={data} range={range} coverage={pacing?.coverage} coverageLoading={pacing?.isLoading} />}
       </div>
 
       <div className="section-title" style={{ marginTop: 22 }}>
@@ -124,15 +112,15 @@ export function ExecutiveView({ data, range, onNavigate }: { data: DashboardData
           são um número único do período informado, sem histórico mensal no CRM
           para comparar — a série anterior vinha de leads × taxa do funil. */}
       <div className="grid grid-4">
-        <Kpi label="Investimento" value={sum(spendB)} previous={sum(spendA)} format={money} accent="red" icon={<Wallet size={15} />} spark={sparkSpend} foot="metade recente vs. anterior" lowerIsBetter />
-        <Kpi label="Leads" value={sum(leadsB)} previous={sum(leadsA)} format={conversionCount} accent="gold" icon={<Target size={15} />} spark={sparkLeads} foot="metade recente vs. anterior" />
-        <Kpi label="Custo por lead" value={costPerLead(spendB, leadsB)} previous={costPerLead(spendA, leadsA)} format={money} accent="green" icon={<Zap size={15} />} spark={sparkCpl} foot="metade recente vs. anterior" lowerIsBetter />
-        <Kpi label="Novos seguidores" value={organicAvailable ? sum(followB) : null} previous={organicAvailable ? sum(followA) : null} format={integer} accent="violet" icon={<UserPlus size={15} />} spark={orgSpark} hideDelta={!organicAvailable} foot={organicAvailable ? "metade recente vs. anterior" : "Integração orgânica pendente"} />
+        <Kpi label="Investimento" comparison="internal" value={sum(spendB)} previous={sum(spendA)} format={money} accent="red" icon={<Wallet size={15} />} spark={sparkSpend} foot="metade recente vs. anterior" lowerIsBetter />
+        <Kpi label="Leads" comparison="internal" value={sum(leadsB)} previous={sum(leadsA)} format={conversionCount} accent="gold" icon={<Target size={15} />} spark={sparkLeads} foot="metade recente vs. anterior" />
+        <Kpi label="Custo por lead" comparison="internal" value={costPerLead(spendB, leadsB)} previous={costPerLead(spendA, leadsA)} format={money} accent="green" icon={<Zap size={15} />} spark={sparkCpl} foot="metade recente vs. anterior" lowerIsBetter />
+        <Kpi label="Novos seguidores" comparison="internal" value={organicAvailable ? sum(followB) : null} previous={organicAvailable ? sum(followA) : null} format={integer} accent="violet" icon={<UserPlus size={15} />} spark={orgSpark} hideDelta={!organicAvailable} foot={organicAvailable ? "metade recente vs. anterior" : "Integração orgânica pendente"} />
       </div>
 
       <div className="grid grid-3" style={{ marginTop: 14 }}>
-        <FrontCard front="franchise" totals={franchise.current} previous={franchise.previous} spark={dailySeries(franchise.rows).map((d) => d.leads)} onClick={() => onNavigate("franchise")} />
-        <FrontCard front="places" totals={places.current} previous={places.previous} spark={dailySeries(places.rows).map((d) => d.leads)} onClick={() => {
+        <FrontCard front="franchise" totals={franchise.current} previous={franchise.prevRows?.length ? franchise.previous : null} spark={dailySeries(franchise.rows).map((d) => d.leads)} onClick={() => onNavigate("franchise")} />
+        <FrontCard front="places" totals={places.current} previous={places.prevRows?.length ? places.previous : null} spark={dailySeries(places.rows).map((d) => d.leads)} onClick={() => {
           const table = placesTable.current;
           if (!table) return;
           table.open = true;
@@ -221,8 +209,8 @@ export function ExecutiveView({ data, range, onNavigate }: { data: DashboardData
           </Panel>
           <Panel title="Eficiência por frente" description="CPL e taxa de conversão de clique em lead">
             <div className="grid grid-2" style={{ gap: 10 }}>
-              <MiniStat label="CPL franquias" value={franchise.current.cpl} format={money} accent="var(--red)" delta={<Delta current={franchise.current.cpl} previous={franchise.previous.cpl} lowerIsBetter />} />
-              <MiniStat label="CPL Places" value={places.current.cpl} format={money} accent="var(--gold)" delta={<Delta current={places.current.cpl} previous={places.previous.cpl} lowerIsBetter />} />
+              <MiniStat label="CPL franquias" value={franchise.current.cpl} format={money} accent="var(--red)" previous={franchise.previous.cpl} lowerIsBetter />
+              <MiniStat label="CPL Places" value={places.current.cpl} format={money} accent="var(--gold)" previous={places.previous.cpl} lowerIsBetter />
               <MiniStat label="Conversão franquias" value={franchise.current.conv_rate} format={percent} accent="var(--red)" />
               <MiniStat label="Conversão Places" value={places.current.conv_rate} format={percent} accent="var(--gold)" />
             </div>
@@ -234,9 +222,10 @@ export function ExecutiveView({ data, range, onNavigate }: { data: DashboardData
   );
 }
 
-function FrontCard({ front, totals, previous, spark, onClick }: { front: "franchise" | "places"; totals: DashboardData["franchise"]["current"]; previous: DashboardData["franchise"]["previous"]; spark: number[]; onClick: () => void }) {
+function FrontCard({ front, totals, previous, spark, onClick }: { front: "franchise" | "places"; totals: DashboardData["franchise"]["current"]; previous: DashboardData["franchise"]["previous"] | null; spark: number[]; onClick: () => void }) {
   const meta = front === "franchise" ? frontMeta.franchise : { label: "Places", leadWord: "leads" };
   const tilt = useTilt<HTMLElement>(6);
+  const { enabled } = usePeriodComparison();
   return (
     <article ref={tilt.ref} onMouseMove={tilt.onMouseMove} onMouseLeave={tilt.onMouseLeave} className={`front-card tilt ${front === "places" ? "condominium" : front}`} onClick={onClick} role="link" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onClick()}>
       <div className="front-card-head"><h3><i />{meta.label}</h3><ArrowRight size={18} /></div>
@@ -245,17 +234,18 @@ function FrontCard({ front, totals, previous, spark, onClick }: { front: "franch
       <div className="front-meta">
         <div><small>Investimento</small><b>{money(spark.length ? totals.spend : null)}</b></div>
         <div><small>CPL</small><b>{money(totals.cpl)}</b></div>
-        <div><small>vs. anterior</small><b><Delta current={spark.length ? totals.leads : null} previous={previous.leads} /></b></div>
+        {enabled && previous && <div><small>Leads de referência</small><b><Delta current={spark.length ? totals.leads : null} previous={previous.leads} /></b><ComparisonReference previous={previous.leads} format={conversionCount} /></div>}
       </div>
     </article>
   );
 }
 
-export function MiniStat({ label, value, format, accent, delta }: { label: string; value: number | null; format: (n: number) => string; accent?: string; delta?: React.ReactNode }) {
+export function MiniStat({ label, value, format, accent, previous, lowerIsBetter }: { label: string; value: number | null; format: (n: number) => string; accent?: string; previous?: number | null; lowerIsBetter?: boolean }) {
   return (
     <div style={{ padding: "12px 14px", borderRadius: 12, background: "color-mix(in srgb, var(--bg) 40%, transparent)", border: "1px solid var(--line)", borderLeft: accent ? `3px solid ${accent}` : undefined }}>
       <small style={{ display: "block", color: "var(--muted)", fontSize: 10, textTransform: "uppercase", letterSpacing: ".08em", fontWeight: 800 }}>{label}</small>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4, flexWrap: "wrap" }}><b style={{ fontSize: 18, fontWeight: 750, letterSpacing: "-.02em", fontVariantNumeric: "tabular-nums" }}><AnimatedNumber value={value} format={format} /></b>{delta}</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4, flexWrap: "wrap" }}><b style={{ fontSize: 18, fontWeight: 750, letterSpacing: "-.02em", fontVariantNumeric: "tabular-nums" }}><AnimatedNumber value={value} format={format} /></b><Delta current={value} previous={previous} lowerIsBetter={lowerIsBetter} /></div>
+      <ComparisonReference previous={previous} format={format} />
     </div>
   );
 }

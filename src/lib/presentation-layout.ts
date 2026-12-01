@@ -11,11 +11,11 @@ export function presentationLayout(width: number, height: number) {
     // Bound the funnel's information density by its real available height.
     funnelCount: height >= 700 ? 5 : 3 };
 }
-export function presentationSlides(creatives: Creative[], width: number, height: number): PresentationSlide[] {
+export function presentationSlides(creatives: Creative[], width: number, height: number, showMonthlyPacing = true): PresentationSlide[] {
   const layout = presentationLayout(width, height);
   const slides: PresentationSlide[] = [{ id: "executive", kind: "executive" }];
   // Five existing executive indicators; only their visual pagination changes.
-  for (let offset = 0; offset < 5; offset += layout.pacingCount) slides.push({ id: offset === 0 ? "executive-goals" : `executive-goals-${offset}`, kind: "pacing", offset, count: layout.pacingCount });
+  if (showMonthlyPacing) for (let offset = 0; offset < 5; offset += layout.pacingCount) slides.push({ id: offset === 0 ? "executive-goals" : `executive-goals-${offset}`, kind: "pacing", offset, count: layout.pacingCount });
   for (const front of ["franchise", "condominium"] as const) {
     slides.push({ id: front, kind: "front", front });
     for (const category of CREATIVE_CATEGORIES) {

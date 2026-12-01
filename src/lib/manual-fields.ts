@@ -7,8 +7,8 @@ import type { DeliveryStatus, CommercialFront, Goals, ManualFunnelInput, ManualP
 
 export const goalFields: NumberFieldSpec[] = [
   { key: "media_budget", label: "Verba de mídia mensal", hint: "Teto contratual: R$ 50.000", kind: "currency" },
-  { key: "leads_franchise", label: "Meta de leads · Franquias", hint: "Candidatos a franqueado por mês" },
-  { key: "leads_condominium", label: "Meta de leads · Condomínios", hint: "Indicações de condomínio por mês" },
+  { key: "leads_condominium", label: "Meta de leads de Places", hint: "O valor cadastrado para Condomínios passa a servir de referência ao consolidado de Places. Revise a meta quando necessário." },
+  { key: "leads_franchise", label: "Meta de leads de Expansão", hint: "Candidatos a franqueado por mês" },
   { key: "cpl_franchise", label: "CPL alvo · Franquias", hint: "Custo máximo aceitável por lead", kind: "currency" },
   { key: "cpl_condominium", label: "CPL alvo · Condomínios", hint: "Custo máximo aceitável por lead", kind: "currency" },
   { key: "posts", label: "Posts no feed por mês", hint: "Contrato: 20" },
