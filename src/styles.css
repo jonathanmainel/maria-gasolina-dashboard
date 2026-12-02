@@ -364,6 +364,10 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .trends-front-meta > div { padding: 8px; overflow-wrap: anywhere; }
 .trends-front-meta .trends-front-value { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; }
 .trends-front-value b { margin: 0; }
+.lead-trend { display: flex; align-items: center; gap: 3px; }
+.lead-trend.growth { color: var(--green-text); }
+.lead-trend.decline { color: var(--red-text); }
+.lead-trend.stable, .lead-trend.unavailable { color: var(--muted); }
 .period-trends .delta { white-space: nowrap; }
 .period-trends .delta[data-flat] { color: var(--muted); background: var(--surface-2); }
 .period-trends .delta[data-flat] svg { display: none; }

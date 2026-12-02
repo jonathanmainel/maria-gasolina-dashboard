@@ -23,6 +23,21 @@ export interface TrendMetric {
   points: TrendPoint[];
 }
 
+export const LEAD_TREND_TOLERANCE = 0.05;
+
+export function leadTrend(recent: number | null, earlier: number | null) {
+  if (recent == null || earlier == null) return { status: "unavailable", change: null } as const;
+  if (earlier === 0) {
+    if (recent > 0) return { status: "growth", change: null } as const;
+    if (recent === 0) return { status: "stable", change: 0 } as const;
+    return { status: "unavailable", change: null } as const;
+  }
+  const change = ((recent - earlier) / earlier) * 100;
+  const status = change > LEAD_TREND_TOLERANCE * 100 + 1e-10 ? "growth"
+    : change < -LEAD_TREND_TOLERANCE * 100 - 1e-10 ? "decline" : "stable";
+  return { status, change } as const;
+}
+
 function paidTrends(rows: FrontDaily[], windows: TrendWindows, dates: string[], covered: { earlier: boolean; recent: boolean }) {
   const earlierRows = inRange(rows, windows.earlier);
   const recentRows = inRange(rows, windows.recent);

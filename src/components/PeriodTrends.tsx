@@ -1,8 +1,8 @@
-import { ArrowRight, Target, UserPlus, Wallet, Zap } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Minus, Target, UserPlus, Wallet, Zap } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { AnimatedNumber, Delta, Kpi, Sparkline, useTilt } from "./ui/primitives";
 import { comparisonDateLabel, conversionCount, integer, money } from "../lib/format";
-import { periodTrends, type TrendMetric } from "../lib/period-trends";
+import { leadTrend, periodTrends, type TrendMetric } from "../lib/period-trends";
 import type { DateRange, FrontDaily, OrganicDaily } from "../types";
 
 const insufficientData = "Dados insuficientes para calcular tendências no período selecionado.";
@@ -97,11 +97,13 @@ function TrendFrontCard({ front, label, onClick, children }: { front: "condomini
 
 function PaidFrontTrends({ data, color, earlier }: { data: { leads: TrendMetric; spend: TrendMetric; cpl: TrendMetric }; color: string; earlier: string }) {
   const { leads } = data;
+  const trend = leadTrend(leads.recent, leads.earlier);
+  const labels = { growth: "Em crescimento", stable: "Estável", decline: "Em queda", unavailable: "Indisponível" };
+  const TrendIcon = trend.status === "growth" ? ArrowUpRight : trend.status === "decline" ? ArrowDownRight : Minus;
   return <>
     <div className="front-main">
       <strong><AnimatedNumber value={leads.recent} format={conversionCount} /></strong>
       <small>Leads</small>
-      <Delta current={leads.recent} previous={leads.earlier} comparison="internal" />
     </div>
     <small className="trends-front-reference">{previousValue(leads.earlier, conversionCount, earlier)}</small>
     <Sparkline className="front-spark" points={leads.points} color={color} />
@@ -109,9 +111,10 @@ function PaidFrontTrends({ data, color, earlier }: { data: { leads: TrendMetric;
       <FrontCostMetric label="Investimento" metric={data.spend} lowerIsBetter />
       <FrontCostMetric label="CPL" metric={data.cpl} lowerIsBetter />
       <div>
-        <small>Taxa de conversão</small>
-        <b>Indisponível</b>
-        <small className="trends-front-reference">Sem base comparável de cliques elegíveis</small>
+        <small>Tendência de leads</small>
+        <b className={`lead-trend ${trend.status}`}>{trend.status !== "unavailable" && <TrendIcon size={14} aria-hidden="true" />}{labels[trend.status]}</b>
+        {trend.change != null && <small className="trends-front-reference">{trend.change > 0 ? "+" : ""}{trend.change.toFixed(1).replace(".", ",")}%</small>}
+        {trend.status === "growth" && trend.change == null && <small className="trends-front-reference">Percentual indisponível</small>}
       </div>
     </div>
   </>;

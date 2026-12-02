@@ -1,12 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { demoOrganicDaily } from "../data/demo";
-import { periodTrends, trendWindows } from "./period-trends";
+import { leadTrend, periodTrends, trendWindows } from "./period-trends";
 import { reportingDays, reportingToday, shiftReportingDay } from "./reporting-period";
 import type { FrontDaily, PaidFront } from "../types";
 
 const start = "2026-11-01";
 const today = "2026-12-02";
 const range = { start, end: "2026-11-05" };
+
+describe("classificação da tendência de leads", () => {
+  it.each([
+    [106, 100, "growth", 6],
+    [105, 100, "stable", 5],
+    [95, 100, "stable", -5],
+    [94, 100, "decline", -6],
+    [0, 0, "stable", 0],
+    [0.5, 0, "growth", null],
+    [null, 0, "unavailable", null],
+    [0, null, "unavailable", null],
+  ] as const)("classifica %s contra %s", (recent, earlier, status, change) => {
+    expect(leadTrend(recent, earlier)).toEqual({ status, change });
+  });
+});
 
 function row(date: string, spend: number, leads: number, front: PaidFront = "franchise"): FrontDaily {
   return { date, front, channel: "meta_ads", spend, leads, clicks: 0, impressions: 0, reach: null };

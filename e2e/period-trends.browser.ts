@@ -64,7 +64,8 @@ test("tendências conciliam Places e Expansão e preservam o layout e atalhos no
   await expect(trends.locator(".front-card-head h4")).toHaveText(["Places", "Expansão"]);
   await expect(places.locator(".front-main strong")).toHaveText("36");
   await expect(places).toContainText("18 de 02/12 a 04/12");
-  await expect(places.locator(".delta")).toHaveText(["100,0%", "50,0%", "25,0%"]);
+  await expect(places.locator(".delta")).toHaveText(["50,0%", "25,0%"]);
+  await expect(places.locator(".front-main .delta")).toHaveCount(0);
   await expect(expansion.locator(".front-main strong")).toHaveText("7,5");
   await expect(expansion).toContainText("0 de 02/12 a 04/12");
   await expect(expansion.locator(".front-main .delta")).toHaveCount(0);
@@ -73,11 +74,7 @@ test("tendências conciliam Places e Expansão e preservam o layout e atalhos no
   await expect(kpi("Novos seguidores")).toContainText("Integração orgânica pendente");
   for (const front of [places, expansion]) {
     const indicators = front.locator(".trends-front-meta > div");
-    await expect(indicators.locator(":scope > small:first-child")).toHaveText(["Investimento", "CPL", "Taxa de conversão"]);
-    const conversion = indicators.last();
-    await expect(conversion.locator("b")).toHaveText("Indisponível");
-    await expect(conversion).toContainText("Sem base comparável de cliques elegíveis");
-    await expect(conversion.locator(".delta")).toHaveCount(0);
+    await expect(indicators.locator(":scope > small:first-child")).toHaveText(["Investimento", "CPL", "Tendência de leads"]);
   }
   const trendLine = await spend.locator('.kpi-spark path[stroke]').getAttribute("d");
   expect(trendLine?.match(/[ML]/g)).toHaveLength(6);
@@ -87,7 +84,10 @@ test("tendências conciliam Places e Expansão e preservam o layout e atalhos no
   await picker.getByRole("button", { name: "Aplicar período" }).click();
   await expect(page.locator(".period-comparison-reference")).toHaveCount(0);
   await expect(spend.locator(".delta")).toHaveText("60,0%");
-  await expect(places.locator(".delta").first()).toHaveText("100,0%");
+  await expect(places.locator(".lead-trend")).toHaveText("Em crescimento");
+  await expect(places.locator(".trends-front-meta > div").last()).toContainText("+100,0%");
+  await expect(expansion.locator(".lead-trend")).toHaveText("Em crescimento");
+  await expect(expansion.locator(".trends-front-meta > div").last()).toContainText("Percentual indisponível");
 
   await page.getByRole("button", { name: /Período/ }).click();
   await picker.getByLabel("De", { exact: true }).fill("2026-12-02");
