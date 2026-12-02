@@ -89,7 +89,7 @@ export function CrmView({ data, readOnly, range, preview, onPreviewChange, selec
       <div className="grid grid-6">
         <Kpi label="Contratos no período" value={crm.contracts} format={integer} accent={meta.accent} icon={<FileSignature size={16} />} hideDelta foot={crm.results_available ? contractsGoal == null ? `informado · ${periodLabel}` : `informado · meta do mês: ${integer(contractsGoal)}` : "Aguardando preenchimento manual."} />
         <Kpi label="Receita no período" value={crm.revenue} format={money} accent="green" icon={<BadgeDollarSign size={16} />} hideDelta foot={crm.results_available ? crm.avg_ticket_realized ? `ticket realizado ${money(crm.avg_ticket)}` : `informada · ${periodLabel}` : "Aguardando preenchimento manual."} />
-        <Kpi label="Oportunidades abertas" value={crm.open_opportunities} format={integer} accent="sky" icon={<Layers size={16} />} hideDelta foot="cards nas etapas comerciais hoje" />
+        <Kpi label="Oportunidades abertas" value={crm.open_opportunities} format={integer} accent="sky" icon={<Layers size={16} />} hideDelta foot="etapas comerciais a partir de Contato" />
         <Kpi label="Ciclo médio de venda" value={crm.avg_cycle_days} format={(n) => `${Math.round(n)} dias`} accent="navy" icon={<Clock3 size={16} />} hideDelta foot="tempo informado nas etapas até o contrato" />
         {/* Pipeline em contagem de oportunidades: multiplicar estoque por ticket e
             chamar de receita esperada suporia uma probabilidade que não existe. */}

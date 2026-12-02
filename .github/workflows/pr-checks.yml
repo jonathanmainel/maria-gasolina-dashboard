@@ -2,7 +2,7 @@ name: Validar pull request
 
 on:
   pull_request:
-    branches: [main, feat/dashboard-intraday-sync-mtd, feat/dashboard-commercial-front-classification, feat/dashboard-comparison-and-monthly-pacing]
+    branches: [main, feat/dashboard-intraday-sync-mtd, feat/dashboard-commercial-front-classification, feat/dashboard-comparison-and-monthly-pacing, feat/dashboard-period-trends]
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:

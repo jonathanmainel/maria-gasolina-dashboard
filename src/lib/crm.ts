@@ -84,15 +84,15 @@ export function buildCrmSummary(
     name: definition.name,
     kind: definition.kind,
     role: definition.role,
-    count: input ? Math.max(0, Math.round(input.stages?.[definition.id] ?? 0)) : null,
+    count: input && Number.isFinite(input.stages?.[definition.id]) ? Math.max(0, Math.round(input.stages[definition.id])) : null,
     avg_days: input && definition.tracksDays && input.stage_days?.[definition.id] != null ? Math.max(0, input.stage_days[definition.id]) : null,
   }));
 
   // Oportunidades abertas: cards nas colunas comerciais. O fechamento e a
   // pós-venda ficam de fora — não estão mais em negociação.
-  const openOpportunities = input ? stages
-    .filter((stage) => stage.kind === "commercial")
-    .reduce((sum, stage) => sum + (stage.count ?? 0), 0) : null;
+  const opportunityStages = stages.filter(stage => stage.kind === "commercial" && stage.role !== "top");
+  const openOpportunities = input && opportunityStages.every(stage => stage.count != null)
+    ? opportunityStages.reduce((sum, stage) => sum + stage.count!, 0) : null;
 
   // Ciclo comercial: só as etapas anteriores ao fechamento. O tempo de
   // Implantação continua visível etapa a etapa, mas fora do ciclo de venda.

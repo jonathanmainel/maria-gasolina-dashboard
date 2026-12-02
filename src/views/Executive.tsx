@@ -1,7 +1,7 @@
 import { AlertTriangle, BadgeDollarSign, FileSignature, PiggyBank, Target, UserPlus, Wallet, Zap } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { AnimatedNumber, BarList, ChartTip, Delta, Kpi, Panel, Segmented } from "../components/ui/primitives";
+import { AnimatedNumber, ChartTip, Delta, Funnel, Kpi, Panel, Segmented } from "../components/ui/primitives";
 import { ComparisonReference } from "../components/ui/period-comparison";
 import { PeriodTrends } from "../components/PeriodTrends";
 import { MonthlyPacing } from "../components/MonthlyPacing";
@@ -10,10 +10,24 @@ import { CampaignTable } from "../components/CampaignTable";
 import { CommercialCoverage } from "../components/CommercialCoverage";
 import { NetworkHero } from "../components/NetworkHero";
 import { isDemoMode } from "../lib/api";
-import { compact, conversionCount, integer, money, percent, shortDate } from "../lib/format";
-import { byChannel, dailySeries, totals } from "../lib/metrics";
+import { compact, conversionCount, dateTime, integer, money, percent, shortDate } from "../lib/format";
+import { byChannel, byFront, byPlaces, dailySeries, totals } from "../lib/metrics";
+import { reportingDays, shiftReportingDay } from "../lib/reporting-period";
 import { useChartColors, type DashboardData } from "../lib/use-dashboard";
-import type { AppView, DateRange } from "../types";
+import type { AppView, DateRange, FrontDaily } from "../types";
+
+export function executiveDailySeries(rows: FrontDaily[], range: DateRange, metric: "leads" | "spend" | "cpl") {
+  return Array.from({ length: reportingDays(range) }, (_, index) => {
+    const date = shiftReportingDay(range.start, index);
+    const dailyRows = rows.filter(row => row.date === date);
+    const value = (frontRows: FrontDaily[]) => {
+      if (!frontRows.length) return null;
+      const result = totals(frontRows);
+      return metric === "leads" ? result.leads : metric === "spend" ? result.spend : result.cpl;
+    };
+    return { label: shortDate(date), Places: value(byPlaces(dailyRows)), Expansão: value(byFront(dailyRows, "franchise")) };
+  });
+}
 
 export function ExecutiveView({ data, range, today, onNavigate, showMonthlyPacing = true, pacing }: { data: DashboardData; range: DateRange; today: string; onNavigate: (v: AppView) => void; showMonthlyPacing?: boolean; pacing?: PaidPacingState }) {
   const colors = useChartColors();
@@ -34,20 +48,14 @@ export function ExecutiveView({ data, range, today, onNavigate, showMonthlyPacin
     data.organicRows.forEach((r) => m.set(r.date, (m.get(r.date) ?? 0) + r.new_followers));
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([, v]) => v);
   }, [data.organicRows, organicAvailable]);
-  const chartData = series.map((d) => ({ label: shortDate(d.date), Franquias: metric === "leads" ? d.franchise : metric === "spend" ? d.spend_franchise : d.franchise ? d.spend_franchise / d.franchise : null, Places: metric === "leads" ? d.places : metric === "spend" ? d.spend_places : d.places ? d.spend_places / d.places : null }));
-  const fmt = (n: number) => (metric === "leads" ? conversionCount(n) : money(n));
+  const chartData = executiveDailySeries(data.current, range, metric);
+  const fmt = (n: number) => metric === "leads" ? conversionCount(n) : money(n);
   const channelMix = [
     { name: "Meta Ads", channel: "meta_ads" as const, color: colors.meta },
     { name: "Google Ads", channel: "google_ads" as const, color: colors.google },
-  ].flatMap(({ name, channel, color }) => {
+  ].map(({ name, channel, color }) => {
     const rows = byChannel(data.current, channel);
-    if (!rows.length) return [];
-    const { leads, spend } = totals(rows);
-    return [{ name, value: leads, color, hint: money(spend) }];
-  });
-  if (organicAvailable) channelMix.push({
-    name: "Orgânico (DMs + perfil)", value: instagram.current.dms + facebook.current.dms,
-    color: colors.violet, hint: "sem custo de mídia",
+    return { name, color, result: rows.length ? totals(rows) : null };
   });
 
   // Vendas. Dois blocos de natureza diferente, que o dashboard não mistura:
@@ -61,7 +69,6 @@ export function ExecutiveView({ data, range, today, onNavigate, showMonthlyPacin
   const salesContracts = crmFranchise.contracts != null && crmCondominium.contracts != null ? crmFranchise.contracts + crmCondominium.contracts : null;
   const salesRevenue = crmFranchise.revenue != null && crmCondominium.revenue != null ? crmFranchise.revenue + crmCondominium.revenue : null;
   const salesOpen = crmFranchise.open_opportunities != null && crmCondominium.open_opportunities != null ? crmFranchise.open_opportunities + crmCondominium.open_opportunities : null;
-  const openByStage = crmFranchise.stages.filter((stage) => stage.kind === "commercial" && stage.count != null && stage.count > 0);
 
   return (
     <div className="view-enter">
@@ -90,6 +97,51 @@ export function ExecutiveView({ data, range, today, onNavigate, showMonthlyPacin
         {showMonthlyPacing && <MonthlyPacing data={data} range={range} pacing={pacing} />}
       </div>
 
+      <div className="grid grid-wide" style={{ marginTop: 14 }}>
+        <Panel className="fill-chart" title="Evolução diária por frente" description="Como cada frente respondeu ao longo do período" actions={<Segmented value={metric} onChange={setMetric} options={[{ id: "leads", label: "Leads" }, { id: "spend", label: "Investimento" }, { id: "cpl", label: "CPL" }]} />}>
+          <div className="chart-box h-320">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={chartData} margin={{ top: 12, right: 8, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="gF" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={colors.red} stopOpacity=".45" /><stop offset="100%" stopColor={colors.red} stopOpacity="0" /></linearGradient>
+                  <linearGradient id="gC" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={colors.gold} stopOpacity=".45" /><stop offset="100%" stopColor={colors.gold} stopOpacity="0" /></linearGradient>
+                </defs>
+                <CartesianGrid stroke={colors.grid} vertical={false} />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: colors.tick, fontSize: 10.5 }} dy={8} minTickGap={24} />
+                <YAxis tickLine={false} axisLine={false} width={54} tick={{ fill: colors.tick, fontSize: 10 }} tickFormatter={(v) => (metric === "leads" ? compact(Number(v)) : money(Number(v)).replace(",00", ""))} />
+                <Tooltip content={<ChartTip format={fmt} />} cursor={{ stroke: colors.tick, strokeDasharray: "3 3" }} />
+                <Area type="linear" dataKey="Places" stroke={colors.gold} strokeWidth={2.5} fill="url(#gC)" isAnimationActive animationDuration={1400} />
+                <Area type="linear" dataKey="Expansão" stroke={colors.red} strokeWidth={2.5} fill="url(#gF)" isAnimationActive animationDuration={1400} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="legend" style={{ marginTop: 8 }}><span><i style={{ background: colors.gold }} />Places</span><span><i style={{ background: colors.red }} />Expansão</span></div>
+        </Panel>
+        {/* Coluna lateral: os dois painéis se esticam para fechar com a altura do gráfico. */}
+        <div className="panel-stack panel-stack-fill">
+          <Panel title="Origem dos leads" description="Volume de mídia paga no período">
+            <div className="bar-list">
+              {channelMix.map(channel => {
+                const leads = channel.result?.leads;
+                const share = leads != null && all.current.leads > 0 ? leads * 100 / all.current.leads : null;
+                return <div className="bar-item" key={channel.name} style={{ "--bc": channel.color } as React.CSSProperties}>
+                  <span className="name"><i />{channel.name}</span>
+                  <span className="val"><b>{conversionCount(leads)}</b>{share != null && ` · ${percent(share)}`} · {money(channel.result?.spend)}</span>
+                  <div className="track"><span style={{ width: `${share ?? 0}%` }} /></div>
+                </div>;
+              })}
+            </div>
+            <p className="manual-foot">Total de leads: {data.current.length ? conversionCount(all.current.leads) : "—"}</p>
+          </Panel>
+          <Panel title="Eficiência por frente" description="Custo por lead em relação às metas estabelecidas.">
+            <div className="grid grid-2" style={{ gap: 10 }}>
+              <CplGoal label="CPL Places" value={places.current.cpl} previous={places.prevRows.length ? places.previous.cpl : null} goal={data.configuredGoals?.cpl_condominium} accent="var(--gold)" />
+              <CplGoal label="CPL Expansão" value={franchise.current.cpl} previous={franchise.prevRows.length ? franchise.previous.cpl : null} goal={data.configuredGoals?.cpl_franchise} accent="var(--red)" />
+            </div>
+          </Panel>
+        </div>
+      </div>
+
       <PeriodTrends range={range} today={today} paidRows={data.paidRows} organicRows={data.organicRows}
         organicAvailable={organicAvailable} onExpansion={() => onNavigate("franchise")}
         onPlaces={() => {
@@ -113,69 +165,17 @@ export function ExecutiveView({ data, range, today, onNavigate, showMonthlyPacin
       </div>
       <div className="grid grid-4">
         <Kpi label="Contratos no período" value={salesContracts} format={integer} hideDelta accent="sky" icon={<FileSignature size={16} />} foot={salesContracts == null ? "Aguardando preenchimento manual." : `${integer(crmFranchise.contracts)} franquias · ${integer(crmCondominium.contracts)} condomínios`} />
-        <Kpi label="Receita no período" value={(salesRevenue != null && salesRevenue > 0) ? salesRevenue : null} format={money} accent="green" icon={<BadgeDollarSign size={16} />} hideDelta foot={(salesRevenue != null && salesRevenue > 0) ? "informada nas duas frentes" : "Aguardando preenchimento manual."} />
-        <Kpi label="Oportunidades abertas" value={salesOpen} format={integer} accent="gold" icon={<PiggyBank size={16} />} hideDelta foot={`${integer(crmFranchise.open_opportunities)} franquias · ${integer(crmCondominium.open_opportunities)} condomínios`} />
-        <Kpi label="Ticket médio · franquias" value={(crmFranchise.avg_ticket != null && crmFranchise.avg_ticket > 0) ? crmFranchise.avg_ticket : null} format={money} accent="red" icon={<Target size={16} />} hideDelta foot={crmFranchise.avg_ticket_realized ? "realizado: receita ÷ contratos" : crmFranchise.avg_ticket == null ? "Aguardando preenchimento manual." : "referência informada"} />
+        <Kpi label="Receita no período" value={salesRevenue} format={money} accent="green" icon={<BadgeDollarSign size={16} />} hideDelta foot={salesRevenue != null ? "informada nas duas frentes" : "Aguardando preenchimento manual."} />
+        <Kpi label="Oportunidades abertas" value={salesOpen} format={integer} accent="gold" icon={<PiggyBank size={16} />} hideDelta foot={salesOpen == null ? !crmFranchise.snapshot_available || !crmCondominium.snapshot_available ? "Aguardando preenchimento manual." : "Dados das etapas incompletos." : undefined} />
+        <Kpi label="Ticket médio · Expansão" value={crmFranchise.avg_ticket} format={money} accent="red" icon={<Target size={16} />} hideDelta foot={crmFranchise.avg_ticket_realized ? "realizado: receita ÷ contratos" : crmFranchise.avg_ticket == null ? "Aguardando preenchimento manual." : "referência informada"} />
       </div>
-      <div className="grid grid-wide" style={{ marginTop: 14 }}>
-        <Panel title="Pipeline aberto por etapa · Franquias" description="Oportunidades paradas em cada coluna do kanban hoje. É estoque: a diferença entre duas colunas não é perda de uma para a outra.">
-          {openByStage.length ? (
-            <BarList items={openByStage.map((stage) => ({ name: stage.name, value: stage.count!, color: colors.red }))} format={integer} />
-          ) : (
-            <div className="empty-state">{crmFranchise.snapshot_available ? "Nenhuma oportunidade aberta informada." : "Aguardando preenchimento manual."}</div>
-          )}
-        </Panel>
-        <Panel className="fill-body" title="Resultado do período" description="Contratos fechados e receita informados para o período de referência">
-          {(salesContracts != null && salesContracts > 0) || (salesRevenue != null && salesRevenue > 0) ? (
-            <div className="proj-compare">
-              <div className="proj-bar"><span>Franquias</span><div className="proj-track"><div className="proj-fill won" style={{ width: `${Math.min(100, (salesContracts != null && salesContracts > 0) ? ((crmFranchise.contracts ?? 0) * 100) / salesContracts : 0)}%` }} /></div><b>{integer(crmFranchise.contracts)}</b></div>
-              <div className="proj-bar"><span>Condomínios</span><div className="proj-track"><div className="proj-fill won" style={{ width: `${Math.min(100, (salesContracts != null && salesContracts > 0) ? ((crmCondominium.contracts ?? 0) * 100) / salesContracts : 0)}%` }} /></div><b>{integer(crmCondominium.contracts)}</b></div>
-              <div className="proj-total"><span>Receita somada no período</span><strong>{money(salesRevenue)}</strong></div>
-            </div>
-          ) : (
-            <div className="empty-state" style={{ flexDirection: "column", gap: 6, textAlign: "center" }}>
-              <strong style={{ color: "var(--text-2)", fontSize: 12 }}>{crmFranchise.results_available && crmCondominium.results_available ? "Nenhum resultado informado" : "Aguardando preenchimento manual."}</strong>
-              <span>Os resultados comerciais serão exibidos quando houver registros associados. Não são inferidos dos leads de mídia.</span>
-            </div>
-          )}
-        </Panel>
-      </div>
+      <div style={{ marginTop: 14 }}><Panel title="Pipeline por etapa · Expansão" description={crmFranchise.snapshot_updated_at ? `Atualizado em ${dateTime(crmFranchise.snapshot_updated_at)}` : "Snapshot comercial"}>
+        <p className="manual-foot">Os valores representam o estoque de registros em cada etapa, não a conversão entre etapas.</p>
+        {!crmFranchise.snapshot_available && <p className="manual-foot" role="status">Aguardando preenchimento manual.</p>}
+        <Funnel stages={crmFranchise.stages} color={colors.red} format={integer} dense showShare={false} />
+      </Panel></div>
 
-      <div className="grid grid-wide" style={{ marginTop: 14 }}>
-        <Panel className="fill-chart" title="Evolução diária por frente" description="Como cada frente respondeu ao longo do período" actions={<Segmented value={metric} onChange={setMetric} options={[{ id: "leads", label: "Leads" }, { id: "spend", label: "Investimento" }, { id: "cpl", label: "CPL" }]} />}>
-          <div className="chart-box h-320">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={{ top: 12, right: 8, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="gF" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={colors.red} stopOpacity=".45" /><stop offset="100%" stopColor={colors.red} stopOpacity="0" /></linearGradient>
-                  <linearGradient id="gC" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={colors.gold} stopOpacity=".45" /><stop offset="100%" stopColor={colors.gold} stopOpacity="0" /></linearGradient>
-                </defs>
-                <CartesianGrid stroke={colors.grid} vertical={false} />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: colors.tick, fontSize: 10.5 }} dy={8} minTickGap={24} />
-                <YAxis tickLine={false} axisLine={false} width={54} tick={{ fill: colors.tick, fontSize: 10 }} tickFormatter={(v) => (metric === "leads" ? compact(Number(v)) : money(Number(v)).replace(",00", ""))} />
-                <Tooltip content={<ChartTip format={fmt} />} cursor={{ stroke: colors.tick, strokeDasharray: "3 3" }} />
-                <Area type="monotone" dataKey="Franquias" stroke={colors.red} strokeWidth={2.5} fill="url(#gF)" stackId={metric === "cpl" ? undefined : "a"} connectNulls isAnimationActive animationDuration={1400} />
-                <Area type="monotone" dataKey="Places" stroke={colors.gold} strokeWidth={2.5} fill="url(#gC)" stackId={metric === "cpl" ? undefined : "a"} connectNulls isAnimationActive animationDuration={1400} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="legend" style={{ marginTop: 8 }}><span><i style={{ background: colors.red }} />Franquias</span><span><i style={{ background: colors.gold }} />Places</span></div>
-        </Panel>
-        {/* Coluna lateral: os dois painéis se esticam para fechar com a altura do gráfico. */}
-        <div className="panel-stack panel-stack-fill">
-          <Panel title="Origem dos leads" description={organicAvailable ? "Volume por canal no período" : "Volume de mídia paga no período"}>
-            <BarList items={channelMix} format={conversionCount} />
-          </Panel>
-          <Panel title="Eficiência por frente" description="CPL e taxa de conversão de clique em lead">
-            <div className="grid grid-2" style={{ gap: 10 }}>
-              <MiniStat label="CPL franquias" value={franchise.current.cpl} format={money} accent="var(--red)" previous={franchise.previous.cpl} lowerIsBetter />
-              <MiniStat label="CPL Places" value={places.current.cpl} format={money} accent="var(--gold)" previous={places.previous.cpl} lowerIsBetter />
-              <MiniStat label="Conversão franquias" value={franchise.current.conv_rate} format={percent} accent="var(--red)" />
-              <MiniStat label="Conversão Places" value={places.current.conv_rate} format={percent} accent="var(--gold)" />
-            </div>
-          </Panel>
-        </div>
-      </div>
+
 
     </div>
   );
@@ -189,4 +189,15 @@ export function MiniStat({ label, value, format, accent, previous, lowerIsBetter
       <ComparisonReference previous={previous} format={format} />
     </div>
   );
+}
+
+function CplGoal({ label, value, previous, goal, accent }: { label: string; value: number | null; previous: number | null; goal?: number; accent: string }) {
+  const validGoal = goal != null && Number.isFinite(goal) && goal > 0;
+  return <div style={{ padding: "12px 14px", borderRadius: 12, border: "1px solid var(--line)", borderLeft: `3px solid ${accent}` }}>
+    <small>{label}</small>
+    <div><b>{money(value)}</b> <Delta current={value} previous={previous} lowerIsBetter /></div>
+    <ComparisonReference previous={previous} format={money} />
+    <small className="manual-foot">Meta de CPL: {validGoal ? money(goal) : "—"}</small>
+    {value != null && <div style={{ color: validGoal ? value <= goal ? "var(--green-text)" : "var(--red-text)" : "var(--muted)" }}>{!validGoal ? "Meta não definida" : value <= goal ? "Dentro da meta" : "Acima da meta"}</div>}
+  </div>;
 }

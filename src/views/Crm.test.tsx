@@ -118,7 +118,7 @@ describe("snapshot e resultado não se misturam na tela", () => {
 
   it("o card de oportunidades abertas soma o estoque comercial", () => {
     render(<CrmView range={range} data={data} readOnly />);
-    expect(kpi("Oportunidades abertas")?.textContent).toContain("2.711");
+    expect(kpi("Oportunidades abertas")?.textContent).toContain("2.702");
   });
 
   it("nenhuma linha do funil exibe taxa de passagem entre colunas vizinhas", () => {

@@ -4,7 +4,7 @@ test("origem: demonstracao identificada na Executiva e na aba Organico", async (
   await page.goto("/dashboard/maria-gasolina?demo=1");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("O crescimento da rede, em uma tela");
   await expect(page.getByRole("status").filter({ hasText: "Modo demonstração." })).toContainText("ilustrativos");
-  await expect(page.getByText("Orgânico (DMs + perfil)", { exact: true })).toBeVisible();
+  await expect(page.getByText("Orgânico (DMs + perfil)", { exact: true })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("executive-demo.png") });
   await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: "Orgânico", exact: true }).click();
   await expect(page.getByText("Dados de demonstração.", { exact: true })).toBeVisible();

@@ -111,7 +111,7 @@ function CommercialSlide({ data, range, front, illustrative, offset, count, onFr
       <Kpi label="Receita no período" value={crm.revenue} format={money} accent="green" hideDelta />
       <Kpi label="Oportunidades abertas" value={crm.open_opportunities} format={integer} accent="sky" hideDelta />
     </div>
-    <section className="panel presentation-funnel" style={{ "--stage-count": Math.min(count, crm.stages.length - offset) } as CSSProperties}><div className="panel-head"><div><h3>Pipeline · {commercialFronts[front].short}</h3><p>Etapas {offset + 1} a {Math.min(offset + count, crm.stages.length)} de {crm.stages.length} · estoque atual por etapa</p></div></div><Funnel stages={crm.stages.slice(offset, offset + count)} color={commercialFronts[front].color} format={integer} pipelineTotal={crm.open_opportunities ?? 0} dense /></section>
+    <section className="panel presentation-funnel" style={{ "--stage-count": Math.min(count, crm.stages.length - offset) } as CSSProperties}><div className="panel-head"><div><h3>Pipeline · {commercialFronts[front].short}</h3><p>Etapas {offset + 1} a {Math.min(offset + count, crm.stages.length)} de {crm.stages.length} · estoque atual por etapa</p></div></div><Funnel stages={crm.stages.slice(offset, offset + count)} color={commercialFronts[front].color} format={integer} pipelineTotal={crm.stages.filter(stage => stage.kind === "commercial").reduce((sum, stage) => sum + (stage.count ?? 0), 0)} dense /></section>
   </div>;
 }
 

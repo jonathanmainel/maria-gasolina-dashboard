@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { demoDelivery, demoGoals } from "../data/demo";
 import { buildCrmSummary } from "../lib/crm";
@@ -8,6 +8,7 @@ import { emptyTotals, organicSummary, totals } from "../lib/metrics";
 import type { DashboardData } from "../lib/use-dashboard";
 import type { DateRange, Front, FrontDaily } from "../types";
 import { ExecutiveView } from "./Executive";
+import { PeriodComparisonProvider } from "../components/ui/period-comparison";
 import { Presentation } from "./Presentation";
 
 const mode = vi.hoisted(() => ({ demo: false }));
@@ -59,6 +60,51 @@ function goToSlide(id: string) {
 function organicSlide() { goToSlide('organic'); }
 
 describe("origem do Organico nas visualizacoes operacionais", () => {
+  it("organiza os blocos de mídia e avalia metas independentemente da comparação", () => {
+    const data = fixture();
+    data.configuredGoals = { cpl_condominium: 30, cpl_franchise: 20 };
+    data.places.current = { ...data.places.current, cpl: 30 };
+    data.franchise.current = { ...data.franchise.current, cpl: 25 };
+    data.places.previous = { ...data.places.previous, cpl: 40 };
+    data.franchise.previous = { ...data.franchise.previous, cpl: 20 };
+    data.places.prevRows = [rows[0]];
+    data.franchise.prevRows = [rows[0]];
+    const tree = (enabled: boolean) => <PeriodComparisonProvider enabled={enabled} range={range} previous={{ start: "2026-09-16", end: "2026-09-19" }}>
+      <ExecutiveView data={data} range={range} today="2026-09-24" onNavigate={() => undefined} />
+    </PeriodComparisonProvider>;
+    const { rerender } = render(tree(true));
+    const efficiency = screen.getByRole("heading", { name: "Eficiência por frente" }).closest<HTMLElement>(".panel")!;
+    expect(within(efficiency).getByText("Dentro da meta")).toBeTruthy();
+    expect(within(efficiency).getByText("Acima da meta")).toBeTruthy();
+    expect(efficiency.querySelectorAll(".delta")).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: "Evolução diária por frente" }).compareDocumentPosition(screen.getByRole("heading", { name: "Tendências no período" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Resultado do período" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Pipeline por etapa · Expansão" }).closest(".panel")?.textContent).not.toContain("% do pipeline aberto");
+    const origin = screen.getByRole("heading", { name: "Origem dos leads" }).closest(".panel")!;
+    expect(origin.textContent).toContain("66,67%");
+    expect(origin.textContent).toContain("33,33%");
+    expect(origin.textContent).toContain("Total de leads: 30");
+    rerender(tree(false));
+    expect(efficiency.querySelectorAll(".delta")).toHaveLength(0);
+    expect(within(efficiency).getByText("Dentro da meta")).toBeTruthy();
+    expect(within(efficiency).getByText("Acima da meta")).toBeTruthy();
+    data.places.current = { ...data.places.current, cpl: 29 };
+    data.franchise.current = { ...data.franchise.current, cpl: null };
+    rerender(tree(false));
+    expect(within(efficiency).getByText("Dentro da meta")).toBeTruthy();
+    expect(within(efficiency).queryByText("Acima da meta")).toBeNull();
+  });
+
+  it("exibe meta indefinida e omite avaliação quando o CPL está ausente", () => {
+    const data = fixture();
+    data.configuredGoals = {};
+    data.places.current = { ...data.places.current, cpl: null };
+    executive(data);
+    const efficiency = screen.getByRole("heading", { name: "Eficiência por frente" }).closest<HTMLElement>(".panel")!;
+    expect(efficiency.textContent).toContain("Meta não definida");
+    expect(efficiency.textContent).not.toContain("Dentro da meta");
+    expect(efficiency.textContent).not.toContain("Acima da meta");
+  });
   it.each(["demo", undefined] as const)("Executiva: origem %s indisponivel, sem somar demonstracao ao mix", (origin) => {
     const data = fixture(); data.organicOrigin = origin as DashboardData["organicOrigin"];
     executive(data);
@@ -118,7 +164,7 @@ describe("origem do Organico nas visualizacoes operacionais", () => {
   it("Executiva: fonte real preserva os numeros e o mix organico", () => {
     executive(fixture("supabase"));
     expect(value("Novos seguidores (IG + FB)")).toBe("18");
-    expect(screen.getByText("Orgânico (DMs + perfil)")).not.toBeNull();
+    expect(screen.queryByText("Orgânico (DMs + perfil)")).toBeNull();
     expect(screen.queryByText(/Dados reais de Instagram e Facebook ainda não disponíveis/)).toBeNull();
   });
 
@@ -132,7 +178,7 @@ describe("origem do Organico nas visualizacoes operacionais", () => {
     mode.demo = true; executive();
     expect(screen.getByText("Modo demonstração.").closest('[role="status"]')?.textContent).toContain("ilustrativos");
     expect(value("Novos seguidores (IG + FB)")).toBe("18");
-    expect(screen.getByText("Orgânico (DMs + perfil)")).not.toBeNull();
+    expect(screen.queryByText("Orgânico (DMs + perfil)")).toBeNull();
   });
 
   it.each(["supabase", "local"] as const)("preserva valores comerciais fornecidos, storage=%s, sem inferir sua origem", (storage) => {
@@ -198,7 +244,7 @@ describe("ausencia comercial nas superficies consolidadas", () => {
   }
   it("Executiva: nenhum resultado comercial vira zero ou recebe exemplo", () => {
     executive(empty());
-    for (const label of ["Contratos no período", "Receita no período", "Oportunidades abertas", "Ticket médio · franquias"]) expect(value(label)).toBe("—");
+    for (const label of ["Contratos no período", "Receita no período", "Oportunidades abertas", "Ticket médio · Expansão"]) expect(value(label)).toBe("—");
     expect(screen.getAllByText("Aguardando preenchimento manual.").length).toBeGreaterThan(0);
     expect(value("Investimento em mídia")).toBe(money(900));
     expect(value("Leads gerados (todas as frentes)")).toBe("30");

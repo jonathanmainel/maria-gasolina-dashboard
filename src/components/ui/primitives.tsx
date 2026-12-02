@@ -238,7 +238,7 @@ export interface FunnelStage { id?: string; name: string; kind?: "commercial" | 
 // uma etapa posterior pode ser mais larga que a anterior, e o desenho mostra
 // isso em vez de forçar um afunilamento que não existe nos dados. Partículas
 // escoam pelo centro e o card reage à posição do mouse com um leve tilt 3D.
-export function Funnel({ stages, color, format, dense = false, fitHeight = false, pipelineTotal }: { stages: FunnelStage[]; color: string; format: (n: number) => string; dense?: boolean; fitHeight?: boolean; pipelineTotal?: number }) {
+export function Funnel({ stages, color, format, dense = false, fitHeight = false, pipelineTotal, showShare = true }: { stages: FunnelStage[]; color: string; format: (n: number) => string; dense?: boolean; fitHeight?: boolean; pipelineTotal?: number; showShare?: boolean }) {
   const measured = stages.every((s) => s.count != null);
   const max = Math.max(...stages.map((s) => s.count ?? 0), 1);
   // Base da participação: só as colunas ainda em negociação.
@@ -312,7 +312,7 @@ export function Funnel({ stages, color, format, dense = false, fitHeight = false
                   ? <em>pós-venda, fora do pipeline</em>
                   : s.kind === "close"
                     ? <em>parados na coluna de fechamento</em>
-                    : share != null ? <em>{share > 0 && share < 1 ? "<1" : share.toFixed(0)}% do pipeline aberto</em> : null}
+                    : showShare && share != null ? <em>{share > 0 && share < 1 ? "<1" : share.toFixed(0)}% do pipeline aberto</em> : null}
                 {s.previous_count != null && <Delta current={s.count} previous={s.previous_count} comparison="internal" />}
               </div>
             </div>

@@ -54,6 +54,19 @@ test("tendências conciliam Places e Expansão e preservam o layout e atalhos no
 
   await expect(page.getByText("Investimento em mídia", { exact: true }).locator("xpath=ancestor::article")).toContainText(cash(4410));
   await expect(pacing).toBeVisible();
+  const media = page.getByRole("heading", { name: "Evolução diária por frente" }).locator("xpath=ancestor::div[contains(@class,'grid-wide')]");
+  const source = page.getByRole("heading", { name: "Origem dos leads" }).locator("xpath=ancestor::section");
+  const efficiency = page.getByRole("heading", { name: "Eficiência por frente" }).locator("xpath=ancestor::section");
+  await expect(media.locator(".legend")).toContainText("Places");
+  await expect(media.locator(".legend")).toContainText("Expansão");
+  await expect(source).toContainText("Meta Ads");
+  await expect(source).toContainText("Google Ads");
+  await expect(source).toContainText("Total de leads");
+  await expect(efficiency).toContainText("CPL Places");
+  await expect(efficiency).toContainText("CPL Expansão");
+  await expect(efficiency).not.toContainText("Conversão");
+  await expect(page.getByRole("heading", { name: "Pipeline por etapa · Expansão" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Resultado do período", exact: true })).toHaveCount(0);
   await expect(trends).toContainText("Comparação de 05/12 a 07/12 com 02/12 a 04/12.");
   await expect(spend.locator(".kpi-value strong")).toHaveText(cash(720));
   await expect(spend.locator(".delta")).toHaveText("60,0%");
@@ -137,6 +150,7 @@ test("tendências conciliam Places e Expansão e preservam o layout e atalhos no
         animations: "disabled",
         style: ".topbar { visibility: hidden }",
       });
+      await media.screenshot({ path: info.outputPath(`executiva-midia-${theme}-${width}.png`), animations: "disabled", style: ".topbar { visibility: hidden }" });
     }
   }
 

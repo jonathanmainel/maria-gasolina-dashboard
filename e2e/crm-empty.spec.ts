@@ -12,7 +12,7 @@ test("CRM sem registros: estados vazios na Executiva, CRM e Apresentacao, sem af
   await page.setViewportSize({ width: 1440, height: 1000 });
   await emptyCommercial(page);
   await page.goto("/dashboard/maria-gasolina?demo=1");
-  for (const label of ["Contratos no período", "Receita no período", "Oportunidades abertas", "Ticket médio · franquias"]) await expect(kpi(page, label)).toHaveText("—");
+  for (const label of ["Contratos no período", "Receita no período", "Oportunidades abertas", "Ticket médio · Expansão"]) await expect(kpi(page, label)).toHaveText("—");
   await expect(kpi(page, "Investimento em mídia")).toContainText("R$");
   await expect(kpi(page, "Leads gerados (todas as frentes)")).not.toHaveText("—");
   await expect(page.getByRole("heading", { name: "Evolução diária por frente", exact: true })).toBeVisible();
