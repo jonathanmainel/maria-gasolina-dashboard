@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AppView, DateRange } from "../types";
 import { Shell } from "./Shell";
@@ -23,7 +23,7 @@ const range: DateRange = { start: "2026-08-25", end: "2026-09-07" };
 
 function renderShell(view: AppView = "executive", onViewChange = vi.fn()) {
   render(
-    <Shell view={view} onViewChange={onViewChange} range={range} comparisonEnabled onPeriodApply={() => {}} onPresent={() => {}} onShare={() => {}}>
+    <Shell view={view} onViewChange={onViewChange} range={range} comparisonEnabled onPeriodApply={() => {}} onPresent={() => {}} shareUrl="https://example.test/?share=1">
       <p>conteúdo</p>
     </Shell>,
   );
@@ -36,6 +36,27 @@ const frentes = () => {
 };
 
 describe("sidebar: FRENTES", () => {
+  it("mantém compartilhamento seguro e ações globais no cabeçalho", () => {
+    renderShell();
+    expect(screen.getByRole("button", { name: "Alternar tema" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Exportar PDF" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Modo apresentação" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Compartilhar" }));
+    expect(screen.getByRole("dialog", { name: "Compartilhar visualização" })).toBeTruthy();
+    expect(screen.getByLabelText("Link somente leitura")).toHaveProperty("value", "https://example.test/?share=1");
+    expect(screen.getByText(/login com uma conta autorizada/)).toBeTruthy();
+  });
+  it("copia o link de leitura pelo cabeçalho", async () => {
+    const writeText = vi.fn(async () => undefined);
+    const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    try {
+      renderShell(); fireEvent.click(screen.getByRole("button", { name: "Compartilhar" }));
+      fireEvent.click(screen.getByRole("button", { name: "Copiar link" }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://example.test/?share=1"));
+      expect(screen.getByRole("button", { name: "Copiado" })).toBeTruthy();
+    } finally { if (original) Object.defineProperty(navigator, "clipboard", original); else Reflect.deleteProperty(navigator, "clipboard"); }
+  });
   it("identifica a conta autenticada no menu sem rotulá-la como demonstração", () => {
     renderShell();
     fireEvent.click(screen.getByRole("button", { name: "Menu do usuário" }));

@@ -1096,6 +1096,15 @@ tbody tr:hover { background: var(--surface-2); }
 .commercial-selection { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .sales-front-select { display: grid; gap: 5px; color: var(--muted); font-size: 11px; font-weight: 650; }
 .sales-front-select select { min-width: 170px; max-width: 100%; border: 1px solid var(--line-2); border-radius: 9px; padding: 9px 12px; background: var(--surface-solid); color: var(--text); }
+.goals-overview { min-width: 0; margin-bottom: 14px; }
+.goals-budget-title { color: var(--text-2); font-size: 12px; }
+.goals-budget-bar { display: flex; height: 10px; margin: 9px 0; overflow: hidden; border-radius: 999px; background: var(--surface-2); }
+.goals-budget-bar span { min-width: 0; transition: width .2s; }
+.goals-selector { margin: 14px 0; flex-wrap: wrap; }
+.share-popover { display: grid; gap: 10px; padding: 18px; }
+.share-popover h3, .share-popover p { margin: 0; }
+.share-popover p, .share-popover label { color: var(--muted); font-size: 12px; }
+.share-popover input { width: 100%; min-width: 0; padding: 9px; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; }
 .commercial-access-note { padding: 12px 15px; border: 1px solid var(--line-2); border-radius: 10px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 
 /* Financial density is scoped: shared KPI/panel geometry remains unchanged. */

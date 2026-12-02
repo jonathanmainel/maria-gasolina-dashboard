@@ -50,6 +50,29 @@ test("Vendas mantém seleção comercial e layout responsivo", async ({ page, co
   expect(audit.writes).toEqual([]);
 });
 
+test("metas e compartilhamento preservam navegação e responsividade", async ({ page, context, baseURL }, info) => {
+  const { audit } = await serveAudit(context, baseURL);
+  await page.goto(`${url}?view=settings`);
+  await expect(page.getByRole("heading", { name: "Metas do mês" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Compartilhar visualização somente leitura" })).toHaveCount(0);
+  await page.getByLabel("Frente comercial").selectOption("hospital");
+  await page.getByRole("tab", { name: "Expansão", exact: true }).click();
+  await expect(page.getByLabel("Frente comercial")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Places", exact: true }).click();
+  await expect(page.getByLabel("Frente comercial")).toHaveValue("hospital");
+  for (const theme of ["dark", "light"]) {
+    if (theme === "light") await page.getByRole("button", { name: "Alternar tema" }).click();
+    for (const [width, height] of [[1440, 1000], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: info.outputPath(`metas-${theme}-${width}.png`), fullPage: true, animations: "disabled" });
+    }
+  }
+  await page.getByRole("button", { name: "Compartilhar" }).click();
+  await expect(page.getByRole("dialog", { name: "Compartilhar visualização" })).toContainText("login com uma conta autorizada");
+  expect(audit.writes).toEqual([]);
+});
+
 
 test("padroniza as frentes comerciais e respeita os filtros de plataforma", async ({ page, context, baseURL }, info) => {
   const { audit } = await serveAudit(context, baseURL);

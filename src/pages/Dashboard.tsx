@@ -51,7 +51,6 @@ export function DashboardPage() {
   const onPresent = () => setParam("present", "1");
   const onExitPresent = useCallback(() => setParam("present", null), [setParam]);
   const shareUrl = useMemo(() => { const u = new URL(window.location.href); u.searchParams.set("share", "1"); u.searchParams.delete("present"); u.searchParams.delete("view"); return u.toString(); }, []);
-  const onShare = () => onViewChange("settings");
   useEffect(() => { document.title = presenting ? "Maria Gasolina | Apresentação" : "Maria Gasolina | Performance Center"; }, [presenting]);
   const viewState = (view === "settings" && !readOnly ? data.sourceStates?.settings : view === "organic" ? data.sourceStates?.organic : null) ?? data;
   const errorTitle = view === "settings" ? "Não foi possível carregar as configurações" : view === "organic" ? "Não foi possível carregar os dados orgânicos" : "Não foi possível carregar os dados";
@@ -71,7 +70,7 @@ export function DashboardPage() {
 
   return (
     <PeriodComparisonProvider enabled={comparisonEnabled} range={range} previous={previous}>
-      <Shell view={view} availableFronts={Object.values(commercialFronts).filter(front => data[front.id]?.rows.length).map(front => front.id)} onViewChange={onViewChange} range={range} reportingDay={today} preset={preset} comparisonEnabled={comparisonEnabled} onPeriodApply={(r, c, mode) => { setFixedRange(r); setPreset(mode); setComparisonEnabled(c); }} readOnly={readOnly} onPresent={onPresent} onShare={onShare}>
+      <Shell view={view} availableFronts={Object.values(commercialFronts).filter(front => data[front.id]?.rows.length).map(front => front.id)} onViewChange={onViewChange} range={range} reportingDay={today} preset={preset} comparisonEnabled={comparisonEnabled} onPeriodApply={(r, c, mode) => { setFixedRange(r); setPreset(mode); setComparisonEnabled(c); }} readOnly={readOnly} onPresent={onPresent} shareUrl={shareUrl}>
         {periodNote && <div className="intraday-banner" role="note">{periodNote}</div>}
         {readOnly && <div className="readonly-banner"><Eye size={16} />Você está vendo uma versão somente leitura compartilhada pela GT+. Metas e configurações ficam ocultas.</div>}
         {/* Site trata suas consultas separadamente. Place mantém sua composição
@@ -96,7 +95,7 @@ export function DashboardPage() {
             {view === "executive" && <ExecutiveView data={data} range={range} today={today} showMonthlyPacing={showMonthlyPacing} pacing={pacing} onNavigate={onViewChange} />}
             {view === "franchise" && <FrontView front="franchise" data={data} range={range} today={today} showMonthlyPacing={showMonthlyPacing} pacing={pacing} onNavigate={onViewChange} />}
             {view === "organic" && <OrganicView data={data} scope={organicScope} onScopeChange={setOrganicScope} />}
-            {view === "settings" && !readOnly && <SettingsView shareUrl={shareUrl} onPresent={onPresent} access={data.commercial?.access} />}
+            {view === "settings" && !readOnly && <SettingsView access={data.commercial?.access} />}
           </>
         )}
       </Shell>

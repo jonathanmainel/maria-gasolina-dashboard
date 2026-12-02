@@ -70,9 +70,10 @@ interface Props {
   initialEditing?: boolean;
   editingExtra?: ReactNode;
   onCancel?: () => void;
+  visibleFieldKeys?: readonly string[];
 }
 
-export function ManualNumbersPanel({ title, description, badge, fields, values, onSave, summary, onDraftChange, footNote, saveLabel = "Salvar", readOnly = false, initialEditing = false, editingExtra, onCancel }: Props) {
+export function ManualNumbersPanel({ title, description, badge, fields, values, onSave, summary, onDraftChange, footNote, saveLabel = "Salvar", readOnly = false, initialEditing = false, editingExtra, onCancel, visibleFieldKeys }: Props) {
   const [editing, setEditing] = useState(initialEditing && !readOnly);
   const [draft, setDraft] = useState<Record<string, string>>(() => toDraft(values));
   const [invalid, setInvalid] = useState<string[]>([]);
@@ -87,7 +88,7 @@ export function ManualNumbersPanel({ title, description, badge, fields, values, 
   useEffect(() => { if (readOnly) { setEditing(false); setInvalid([]); setError(null); setSaved(false); } }, [readOnly]);
   useEffect(() => { onDraftChange?.(editing ? draft : null); }, [editing, draft, onDraftChange]);
 
-  const sections = toSections(fields);
+  const sections = toSections(visibleFieldKeys ? fields.filter(field => visibleFieldKeys.includes(field.key)) : fields);
 
   const cancel = () => { setDraft(toDraft(values)); setInvalid([]); setError(null); setEditing(false); onCancel?.(); };
 
