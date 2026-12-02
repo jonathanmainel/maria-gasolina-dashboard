@@ -7,9 +7,8 @@ import type { NetworkCity, NetworkMapCity, NetworkUnitsSnapshot } from "../types
 
 // O hero do mapa lido pelo que aparece na tela.
 //
-// O canvas 3D é substituído por um marcador de teste que expõe as cidades
-// recebidas: assim dá para afirmar que são 23 marcadores com as contagens da
-// RPC, e não os 147 fictícios do dataset antigo.
+// O componente é substituído por uma representação de teste que expõe as
+// cidades recebidas diretamente da RPC, sem dados fictícios de produção.
 
 // O mock é no limite do Supabase, não no hook: assim a RPC de verdade é
 // exercitada, incluindo a normalização do jsonb e a projeção das coordenadas.
@@ -17,12 +16,12 @@ const rpc = vi.fn();
 vi.mock("../lib/supabase", () => ({ isSupabaseConfigured: true, supabase: { rpc: (...args: unknown[]) => rpc(...args) } }));
 
 let rendered: NetworkMapCity[] = [];
-vi.mock("./three/BrazilMap", () => ({
-  BrazilMap: ({ cities }: { cities: NetworkMapCity[] }) => {
-    rendered = cities;
+vi.mock("./NetworkMap", () => ({
+  NetworkMap: ({ cities }: { cities: NetworkCity[] }) => {
+    rendered = cities.map(city => ({ key: `${city.state}-${city.normalized_city}`, city: city.city, state: city.state, unitCount: city.unit_count, x: 0, y: 0, isHeadquarters: city.city === "Campinas" && city.state === "SP" }));
     return (
       <div data-testid="map">
-        {cities.map((city) => (
+        {rendered.map((city) => (
           <span key={city.key} data-testid="marker" data-hq={city.isHeadquarters}>
             {city.city} {city.unitCount}
           </span>
@@ -109,7 +108,7 @@ describe("hero da rede com dados reais", () => {
     expect(screen.getByText("Estados")).not.toBeNull();
   });
 
-  it("desenha um marcador por cidade, com a contagem de cada uma", async () => {
+  it("repassa ao mapa as cidades e a contagem de cada uma", async () => {
     rpcResolves(snapshot);
     render(<NetworkHero />, { wrapper });
 

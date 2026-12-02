@@ -92,7 +92,7 @@ export function DashboardPage() {
           <div className="grid grid-4" role="status" aria-busy="true" aria-label={view === "settings" ? "Carregando configurações" : view === "organic" ? "Carregando dados orgânicos" : "Carregando dados do dashboard"}><Skeleton height={140} /><Skeleton height={140} /><Skeleton height={140} /><Skeleton height={140} /><Skeleton height={420} className="span-2" /><Skeleton height={420} className="span-2" /></div>
         ) : (
           <>
-            {view === "executive" && <ExecutiveView data={data} range={range} today={today} showMonthlyPacing={showMonthlyPacing} pacing={pacing} onNavigate={onViewChange} />}
+            {view === "executive" && <ExecutiveView data={data} range={range} today={today} showMonthlyPacing={showMonthlyPacing} pacing={pacing} />}
             {view === "franchise" && <FrontView front="franchise" data={data} range={range} today={today} showMonthlyPacing={showMonthlyPacing} pacing={pacing} onNavigate={onViewChange} />}
             {view === "organic" && <OrganicView data={data} scope={organicScope} onScopeChange={setOrganicScope} />}
             {view === "settings" && !readOnly && <SettingsView access={data.commercial?.access} />}

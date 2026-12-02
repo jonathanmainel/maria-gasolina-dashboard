@@ -46,7 +46,7 @@ function kpi(label: string) {
 }
 const value = (label: string) => kpi(label).querySelector(".kpi-value strong")?.textContent;
 function executive(data = fixture(), selected: DateRange = range, today = "2026-09-24") {
-  return render(<ExecutiveView data={data} range={selected} today={today} onNavigate={() => undefined} />);
+  return render(<ExecutiveView data={data} range={selected} today={today} />);
 }
 function presentation(data = fixture()) {
   const result = render(<Presentation data={data} range={range} onExit={() => undefined} />);
@@ -70,7 +70,7 @@ describe("origem do Organico nas visualizacoes operacionais", () => {
     data.places.prevRows = [rows[0]];
     data.franchise.prevRows = [rows[0]];
     const tree = (enabled: boolean) => <PeriodComparisonProvider enabled={enabled} range={range} previous={{ start: "2026-09-16", end: "2026-09-19" }}>
-      <ExecutiveView data={data} range={range} today="2026-09-24" onNavigate={() => undefined} />
+      <ExecutiveView data={data} range={range} today="2026-09-24" />
     </PeriodComparisonProvider>;
     const { rerender } = render(tree(true));
     const efficiency = screen.getByRole("heading", { name: "Eficiência por frente" }).closest<HTMLElement>(".panel")!;

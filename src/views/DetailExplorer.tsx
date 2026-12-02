@@ -138,7 +138,7 @@ export function DetailExplorer({ front, range, channelFilter, campaigns, classif
       ) : (
         <>
           <DataTable items={items} emptyLabel={active.emptyLabel} showChannel={channelFilter === "all"} showAssetType={level === "ad"} resetToken={resetToken} />
-          {hasClassifiedMeta && level !== "keyword" && channelFilter !== "google_ads" && <p className="manual-foot">Os valores de Meta Ads correspondem aos anúncios identificados nesta frente. Diferenças de cobertura ficam na conciliação da Visão executiva.</p>}
+          {hasClassifiedMeta && level !== "keyword" && channelFilter !== "google_ads" && <p className="manual-foot">Os valores de Meta Ads correspondem aos anúncios identificados nesta frente.</p>}
           {query.isLoadingError && <p className="manual-foot">O detalhamento do Google Ads está indisponível no momento.</p>}
           {outside > 0 && (
             <p className="manual-foot">

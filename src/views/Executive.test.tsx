@@ -12,7 +12,6 @@ import { ExecutiveView, executiveDailySeries } from "./Executive";
 vi.mock("../lib/goals", () => ({
   useGoals: () => ({ media_budget: 0, leads_franchise: 0, leads_condominium: 0, posts: 0, stories: 0 }),
 }));
-vi.mock("../components/three/BrazilMap", () => ({ BrazilMap: () => null }));
 // Sem Supabase configurado a leitura da base falha: é de propósito, para provar
 // que a Visão executiva inteira continua de pé quando só o mapa cai.
 vi.mock("../lib/supabase", () => ({ isSupabaseConfigured: false, supabase: null }));
@@ -46,7 +45,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 const view = () => render(
-  <ExecutiveView data={data} range={{ start: "2026-09-01", end: "2026-09-23" }} today="2026-09-24" onNavigate={() => undefined} />,
+  <ExecutiveView data={data} range={{ start: "2026-09-01", end: "2026-09-23" }} today="2026-09-24" />,
   { wrapper },
 );
 

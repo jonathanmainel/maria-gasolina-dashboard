@@ -1,18 +1,15 @@
 import { MapPinOff } from "lucide-react";
-import { lazy, Suspense, useMemo } from "react";
+import { useMemo } from "react";
 import { integer } from "../lib/format";
 import { networkStateCount, toMapCities, unitCountLabel, useNetworkUnits } from "../lib/network-units";
 import { AnimatedNumber } from "./ui/primitives";
-
-const BrazilMap = lazy(() => import("./three/BrazilMap").then((m) => ({ default: m.BrazilMap })));
+import { NetworkMap } from "./NetworkMap";
 
 // ---------------------------------------------------------------------------
 // Hero da Visão executiva: a presença real da rede
 //
-// Fonte única: a RPC `get_dashboard_network_units`. Um marcador por cidade,
-// dimensionado pela contagem de unidades daquela cidade, e a sede sinalizada no
-// próprio ponto de Campinas. Nenhum número aqui é constante no código — todos
-// saem do retorno da RPC.
+// Fonte única: a RPC `get_dashboard_network_units`. Os estados e seus detalhes
+// refletem as cidades cadastradas; a sede é identificada em Campinas.
 //
 // O mapa depende de rede, então o bloco tem três estados: carregando (mantendo
 // a moldura do hero), indisponível (sem cair para dado inventado) e carregado.
@@ -28,7 +25,7 @@ function HeroCopy() {
     <div className="hero-copy">
       <span className="eyebrow"><i style={{ background: "var(--red)" }} />Rede em expansão</span>
       <h2>Onde a Maria Gasolina já está</h2>
-      <p>Presença atual da rede pelo Brasil, com as unidades agrupadas por cidade. Passe o mouse sobre um ponto para ver a cidade e quantas unidades ela tem.</p>
+      <p>Presença atual da rede pelo Brasil. Selecione um estado para consultar os municípios e suas unidades.</p>
     </div>
   );
 }
@@ -74,7 +71,7 @@ export function NetworkHero() {
 
   return (
     <HeroFrame>
-      {!empty && <Suspense fallback={null}><BrazilMap cities={mapCities} /></Suspense>}
+      {!empty && <NetworkMap cities={data.cities} />}
       <HeroCopy />
       {empty ? (
         <div className="hero-unavailable" role="status">
@@ -93,9 +90,7 @@ export function NetworkHero() {
             <span><i style={{ background: "var(--gold)" }} />Sede</span>
             <span><i style={{ background: "var(--red)" }} />Unidades</span>
           </div>
-          {/* O canvas é `aria-hidden`: esta lista é a leitura acessível do mapa,
-              e é ela que garante que a sede seja anunciada como sede em vez de
-              depender do dourado. */}
+          {/* A lista também comunica a sede sem depender da cor do marcador. */}
           <ul className="sr-only">
             {mapCities.map((city) => (
               <li key={city.key}>

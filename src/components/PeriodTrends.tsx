@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Minus, Target, UserPlus, Wallet, Zap } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Minus, Target, UserPlus, Wallet, Zap } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { AnimatedNumber, Delta, Kpi, Sparkline, useTilt } from "./ui/primitives";
 import { comparisonDateLabel, conversionCount, integer, money } from "../lib/format";
@@ -13,11 +13,9 @@ interface PeriodTrendsProps {
   paidRows: FrontDaily[];
   organicRows: OrganicDaily[];
   organicAvailable: boolean;
-  onPlaces: () => void;
-  onExpansion: () => void;
 }
 
-export function PeriodTrends({ range, today, paidRows, organicRows, organicAvailable, onPlaces, onExpansion }: PeriodTrendsProps) {
+export function PeriodTrends({ range, today, paidRows, organicRows, organicAvailable }: PeriodTrendsProps) {
   const trends = periodTrends(range, today, paidRows, organicAvailable ? organicRows : []);
   if (!trends) return (
     <section className="period-trends" aria-labelledby="period-trends-title">
@@ -33,7 +31,6 @@ export function PeriodTrends({ range, today, paidRows, organicRows, organicAvail
   const earlier = comparisonDateLabel(windows.earlier, windows.recent);
   const recent = comparisonDateLabel(windows.recent, windows.earlier);
   const metrics = [general.spend, general.leads, general.cpl, followers];
-  const hasValues = metrics.some(metric => metric.recent != null || metric.earlier != null);
   const hasComparison = metrics.some(metric => metric.recent != null && metric.earlier != null);
 
   return (
@@ -42,7 +39,7 @@ export function PeriodTrends({ range, today, paidRows, organicRows, organicAvail
         <div><h2 id="period-trends-title">Tendências no período</h2><p>Comparação {recent} com {comparisonDateLabel(windows.earlier, windows.recent, false)}.</p></div>
       </div>
       {!hasComparison && <div className="empty-state trends-empty" role="status">{insufficientData}</div>}
-      {hasValues && <>
+      {hasComparison && <>
         {hasComparison && trends.paidCoverageIncomplete && <p className="trends-coverage" role="status">Há dias sem registros de mídia. Os totais de mídia dessas janelas estão indisponíveis.</p>}
         <div className="grid grid-4">
           <TrendKpi label="Investimento" metric={general.spend} format={money} accent="red" icon={<Wallet size={15} />} earlier={earlier} lowerIsBetter />
@@ -52,10 +49,10 @@ export function PeriodTrends({ range, today, paidRows, organicRows, organicAvail
         </div>
         <h3 className="trends-front-title">Tendências por frente</h3>
         <div className="grid grid-2">
-          <TrendFrontCard front="condominium" label="Places" onClick={onPlaces}>
+          <TrendFrontCard front="condominium" label="Places">
             <PaidFrontTrends data={places} color="var(--gold)" earlier={earlier} />
           </TrendFrontCard>
-          <TrendFrontCard front="franchise" label="Expansão" onClick={onExpansion}>
+          <TrendFrontCard front="franchise" label="Expansão">
             <PaidFrontTrends data={expansion} color="var(--red)" earlier={earlier} />
           </TrendFrontCard>
         </div>
@@ -79,17 +76,12 @@ function previousValue(value: TrendMetric["earlier"], format: (n: number) => str
   return value == null ? `Referência indisponível ${earlier}` : `${format(value)} ${earlier}`;
 }
 
-function TrendFrontCard({ front, label, onClick, children }: { front: "condominium" | "franchise"; label: string; onClick: () => void; children: ReactNode }) {
+function TrendFrontCard({ front, label, children }: { front: "condominium" | "franchise"; label: string; children: ReactNode }) {
   const tilt = useTilt<HTMLElement>(6);
   return (
     <article ref={tilt.ref} onMouseMove={tilt.onMouseMove} onMouseLeave={tilt.onMouseLeave}
-      className={`front-card tilt ${front}`} onClick={onClick} aria-label={label} role="link" tabIndex={0}
-      onKeyDown={event => {
-        if (event.key !== "Enter") return;
-        event.preventDefault();
-        onClick();
-      }}>
-      <div className="front-card-head"><h4><i />{label}</h4><ArrowRight size={18} /></div>
+      className={`front-card tilt ${front}`} aria-label={label}>
+      <div className="front-card-head"><h4><i />{label}</h4></div>
       {children}
     </article>
   );

@@ -1,19 +1,18 @@
 import { AlertTriangle, BadgeDollarSign, FileSignature, PiggyBank, Target, UserPlus, Wallet, Zap } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnimatedNumber, ChartTip, Delta, Funnel, Kpi, Panel, Segmented } from "../components/ui/primitives";
 import { ComparisonReference } from "../components/ui/period-comparison";
 import { PeriodTrends } from "../components/PeriodTrends";
 import { MonthlyPacing } from "../components/MonthlyPacing";
 import type { PaidPacingState } from "../lib/use-paid-pacing-coverage";
-import { CampaignTable } from "../components/CampaignTable";
 import { NetworkHero } from "../components/NetworkHero";
 import { isDemoMode } from "../lib/api";
 import { compact, conversionCount, dateTime, integer, money, percent, shortDate } from "../lib/format";
 import { byChannel, byFront, byPlaces, dailySeries, totals } from "../lib/metrics";
 import { reportingDays, shiftReportingDay } from "../lib/reporting-period";
 import { useChartColors, type DashboardData } from "../lib/use-dashboard";
-import type { AppView, DateRange, FrontDaily } from "../types";
+import type { DateRange, FrontDaily } from "../types";
 
 export function executiveDailySeries(rows: FrontDaily[], range: DateRange, metric: "leads" | "spend" | "cpl") {
   return Array.from({ length: reportingDays(range) }, (_, index) => {
@@ -28,11 +27,10 @@ export function executiveDailySeries(rows: FrontDaily[], range: DateRange, metri
   });
 }
 
-export function ExecutiveView({ data, range, today, onNavigate, showMonthlyPacing = true, pacing }: { data: DashboardData; range: DateRange; today: string; onNavigate: (v: AppView) => void; showMonthlyPacing?: boolean; pacing?: PaidPacingState }) {
+export function ExecutiveView({ data, range, today, showMonthlyPacing = true, pacing }: { data: DashboardData; range: DateRange; today: string; showMonthlyPacing?: boolean; pacing?: PaidPacingState }) {
   const colors = useChartColors();
   const [metric, setMetric] = useState<"leads" | "spend" | "cpl">("leads");
   const { all, franchise, places, instagram, facebook } = data;
-  const placesTable = useRef<HTMLDetailsElement>(null);
   const series = useMemo(() => dailySeries(data.current), [data.current]);
   // Apenas fontes reais entram na visao operacional. Demonstracao exige modo explicito.
   const organicAvailable = data.organicOrigin === "supabase" || isDemoMode;
@@ -141,21 +139,7 @@ export function ExecutiveView({ data, range, today, onNavigate, showMonthlyPacin
       </div>
 
       <PeriodTrends range={range} today={today} paidRows={data.paidRows} organicRows={data.organicRows}
-        organicAvailable={organicAvailable} onExpansion={() => onNavigate("franchise")}
-        onPlaces={() => {
-          const table = placesTable.current;
-          if (!table) return;
-          table.open = true;
-          table.querySelector("summary")?.focus();
-          table.scrollIntoView({ block: "start" });
-        }} />
-
-      <details ref={placesTable} className="unavailable-section" style={{ marginTop: 14 }}>
-        <summary><span>Campanhas de Places</span></summary>
-        <div className="unavailable-section-content">
-          <CampaignTable campaigns={data.placesCampaigns} resetToken={`${range.start}|${range.end}`} />
-        </div>
-      </details>
+        organicAvailable={organicAvailable} />
 
       <div className="section-title" style={{ marginTop: 22 }}>
         <div><h2>Vendas</h2><p>Franquias e Condomínios · resultado informado do período e snapshot atual, sem misturar suas naturezas. As demais frentes estão em Vendas.</p></div>
