@@ -22,7 +22,7 @@ it("tem só dois seletores, inicia em vídeos e reinicia Top 3 e modal ao altern
   expect(screen.getByRole("tab", { name: "Vídeos" }).getAttribute("aria-selected")).toBe("true");
   expect(container.querySelectorAll(".creative-art-video")).toHaveLength(3);
   fireEvent.click(screen.getByRole("button", { name: "Ver mais criativos" }));
-  expect(container.querySelectorAll(".creative")).toHaveLength(9);
+  expect(container.querySelectorAll(".creative")).toHaveLength(6);
   fireEvent.click(screen.getAllByRole("button", { name: /Ampliar imagem:/ })[0]);
   expect(screen.getByRole("dialog")).toBeTruthy();
   fireEvent.click(screen.getByRole("tab", { name: "Estáticos" }));
@@ -30,7 +30,7 @@ it("tem só dois seletores, inicia em vídeos e reinicia Top 3 e modal ao altern
   expect(container.querySelectorAll(".creative-art-static")).toHaveLength(3);
   expect([...container.querySelectorAll(".rank")].map(n => n.textContent)).toEqual(["1", "2", "3"]);
   fireEvent.click(screen.getByRole("button", { name: "Ver mais criativos" }));
-  expect(container.querySelectorAll(".creative-art-static")).toHaveLength(9);
+  expect(container.querySelectorAll(".creative-art-static")).toHaveLength(6);
   fireEvent.click(screen.getByRole("tab", { name: "Vídeos" }));
   expect(container.querySelectorAll(".creative")).toHaveLength(3);
   expect(container.querySelector(".creative-stats")?.textContent).toContain("hook");

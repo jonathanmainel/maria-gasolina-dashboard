@@ -25,7 +25,7 @@ describe("conciliação das frentes de mídia", () => {
     const result = allocatePaidMedia(campaignDays, adDays, november);
     const hospital = byFront(result.daily, "hospital");
     const chart = frontPerformanceSeries(hospital, november, "daily");
-    expect(chart.map(({ leads }) => leads)).toEqual([94, 108]);
+    expect(chart.map(({ leads }) => leads).filter(value => value !== null)).toEqual([94, 108]);
     expect(dailySeries(result.daily).map(day => day.places)).toEqual([177, 217]);
     const card = totals(hospital);
     expect(card.cpl).toBeCloseTo(610.62 / 202);

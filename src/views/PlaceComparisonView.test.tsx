@@ -24,7 +24,8 @@ const rows: FrontDaily[] = [
 ];
 const bundle = { rows, prevRows: rows, current: totals(rows), previous: totals(rows) };
 const crm = (front: "condominium" | "franchise") => buildCrmSummary(front, { stages: {}, stage_days: {}, avg_ticket: 0 }, { contracts_closed: 0, revenue: 0 }, { rows: [] });
-const data = { condominium: bundle, franchise: bundle, campaigns: [], creatives: [], crm: { condominium: crm("condominium"), franchise: crm("franchise") }, isLoading: false, isError: false, paidOrigin: "supabase" } as unknown as DashboardData;
+const emptyBundle = { rows: [], prevRows: [], current: totals([]), previous: totals([]) };
+const data = { condominium: bundle, company: emptyBundle, gym: emptyBundle, hospital: emptyBundle, franchise: bundle, campaigns: [], creatives: [], crm: { condominium: crm("condominium"), company: crm("condominium"), gym: crm("condominium"), hospital: crm("condominium"), franchise: crm("franchise") }, isLoading: false, isError: false, paidOrigin: "supabase" } as unknown as DashboardData;
 function show(front: CommercialFront, source = data) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const ui = (next: CommercialFront) => <QueryClientProvider client={client}><FrontView front={next} data={source} range={range} onNavigate={() => {}} /></QueryClientProvider>;
@@ -106,11 +107,17 @@ describe("modo Comparar frentes", () => {
   it("encerra ao alterar a frente de origem e não disponibiliza a ação para Franquias", () => {
     const view = show("company"); open(); view.changeFront("gym");
     expect(screen.queryByTestId("place-comparison")).toBeNull();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Academias");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Captação de academias");
     view.changeFront("franchise");
     expect(screen.queryByRole("button", { name: "Comparar frentes" })).toBeNull();
   });
-  it.each([{ ...data, isLoading: true }, { ...data, isError: true }])("não apresenta números de Condomínios durante carregamento ou erro", (source) => {
-    show("company", source); open(); expect(metric("B", "Condomínios", "Leads")).toBe("—");
+  it("não apresenta números durante carregamento ou erro", () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ui = (source: DashboardData) => <QueryClientProvider client={client}><FrontView front="company" data={source} range={range} onNavigate={() => {}} /></QueryClientProvider>;
+    const view = render(ui(data)); open();
+    view.rerender(ui({ ...data, isLoading: true }));
+    expect(metric("B", "Condomínios", "Leads")).toBe("—");
+    view.rerender(ui({ ...data, isError: true }));
+    expect(metric("B", "Condomínios", "Leads")).toBe("—");
   });
 });
