@@ -41,6 +41,9 @@ test("mapa estadual acessível nos dois temas, no celular e na apresentação", 
   await page.getByRole("button", { name: "Modo apresentação" }).click();
   await expect(page.locator(".presentation-executive .network-map-svg")).toBeVisible();
   await page.screenshot({ path: resolve(evidence, "mapa-apresentacao.png"), animations: "disabled" });
+  await page.getByRole("button", { name: "Sair da apresentação" }).click();
+  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Modo apresentação" }).click();
   await expect(page.locator(".presentation-executive .network-map-svg")).toBeVisible();
 });
