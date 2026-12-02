@@ -51,7 +51,7 @@ test("padroniza as frentes comerciais e respeita os filtros de plataforma", asyn
     if (theme === "light") await page.getByRole("button", { name: "Alternar tema" }).click();
     for (const [width, height] of [[1440, 1000], [390, 844]]) {
       await page.setViewportSize({ width, height });
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
       await page.screenshot({ path: info.outputPath(`comercial-${theme}-${width}.png`), fullPage: true, animations: "disabled" });
     }
   }
