@@ -161,8 +161,10 @@ export function allocatePaidMedia(campaignRows: CampaignDailyRow[], adRows: AdDa
       const front = directCommercialFront(ad.ad_name) ?? directCommercialFront(ad.adset_name);
       if (front) fronts.add(front);
     }
-    const mixed = isAuditedMixedPlaces(sample.source, sample.campaign_id) || (meta && fronts.size > 1);
     const parentInput = input(sample, name);
+    const parent = resolveCommercialFront(parentInput);
+    const mixed = isAuditedMixedPlaces(sample.source, sample.campaign_id) ||
+      (meta && parent.front !== "franchise" && fronts.size > 1 && [...fronts].every(isPlacesMedia));
     const campaignResolution = resolveCommercialFront({ ...parentInput, mixed });
     const category = campaignResolution.front;
     const add = (front: PaidFront, metrics: PaidMetrics, reach: number | null = null) =>
@@ -187,7 +189,8 @@ export function allocatePaidMedia(campaignRows: CampaignDailyRow[], adRows: AdDa
       campaign[field] == null && ads.some(ad => ad[field] != null));
     const missingAdValue = !!campaign && sourceMetrics.some(field =>
       campaign[field] != null && ads.some(ad => ad[field] == null));
-    const split = meta && (mixed || !campaign || missingCampaignValue || classified.some(ad => ad.front !== category));
+    const split = meta && !(campaign && category === "franchise") &&
+      (mixed || !campaign || missingCampaignValue || classified.some(ad => ad.front !== category));
     if (split && ads.length) {
       classified.forEach(ad => add(ad.front, ad));
     } else if (campaign) {

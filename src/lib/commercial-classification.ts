@@ -43,6 +43,7 @@ function evidence(name?: string | null) {
   });
   const tokens: string[] = untagged.match(/[A-Z0-9]+/g) ?? [];
   const text = new Set<PaidFront>(tokens.filter(token => Object.hasOwn(words, token)).map(token => words[token]));
+  if (tokens.includes("PLACES") && tokens.includes("GERAL")) text.add("general");
   return { explicit, text, places: tokens.includes("PLACES") };
 }
 
@@ -55,41 +56,70 @@ export function directCommercialFront(name?: string | null) {
 
 export function resolveCommercialFront(input: CommercialInput, overrides = confirmedFronts) {
   const levels = ["ad", "group", "campaign"] as const;
-  const signals = levels.map(level => evidence(input[level]?.name));
+  const signals = Object.fromEntries(levels.map(level => [level, evidence(input[level]?.name)])) as Record<Level, ReturnType<typeof evidence>>;
   const audited = isAuditedMixedPlaces(input.source, input.campaign?.id);
   const ambiguousAd = audited && ambiguousAds.has(input.ad?.id ?? "");
-  const votes = new Set<PaidFront>();
-  let knownPlaces = audited || signals.some(signal => signal.places);
-  let chosen: PaidFront | undefined;
-  let ambiguous = false;
   for (const level of levels) {
     const id = input[level]?.id;
     const confirmed = id && overrides.get(commercialEntityKey(input.source, input.accountId ?? "", level, id));
     if (confirmed) {
-      votes.add(confirmed);
-      chosen ??= confirmed;
+      const signal = signals[level];
+      const votes = new Set([...signal.explicit, ...signal.text]);
+      return { front: confirmed, conflict: votes.size > 0 && (!votes.has(confirmed) || votes.size > 1) } as const;
     }
   }
+  const candidates = (level: Level) => signals[level].explicit.size ? signals[level].explicit : signals[level].text;
+  const campaign = candidates("campaign");
+  const googleException = input.source === "google_ads" && !signals.campaign.explicit.size &&
+    /\bFRANQ\s+EM\s+COND\b/i.test(input.campaign?.name ?? "");
+  // An audited Places campaign keeps its historical identity even when its name changed.
+  const campaignPlaces = audited || signals.campaign.places ||
+    (campaign.size > 0 && [...campaign].every(isPlacesMedia));
+  if (!audited && (googleException || (!signals.campaign.places && campaign.size === 1 && campaign.has("franchise")))) {
+    return { front: "franchise", conflict: false } as const;
+  }
 
-  signals.forEach(({ explicit, text }, index) => {
-    const candidates = explicit.size ? explicit : text;
-    const inherited = (index === 2 && (input.mixed || audited)) || (index > 0 && ambiguousAd);
-    if (candidates.size && [...candidates].every(isPlacesMedia) && index === 2) knownPlaces = true;
-    if (!inherited || chosen) for (const vote of [...explicit, ...text]) votes.add(vote);
-    if (chosen || ambiguous || inherited || !candidates.size) return;
-    if (candidates.size === 1) chosen = [...candidates][0];
-    // Preserve the established Google campaign interpretation for FRANQ EM COND.
-    else if (input.source === "google_ads" && index === 2 && !explicit.size &&
-      /\bFRANQ\s+EM\s+COND\b/i.test(input.campaign?.name ?? "")) chosen = "franchise";
-    else {
-      ambiguous = true;
-      knownPlaces ||= [...candidates].every(isPlacesMedia);
+  const order: readonly Level[] = campaignPlaces ? levels : ["campaign", "group", "ad"];
+  let knownPlaces = campaignPlaces;
+  let ambiguousParent = false;
+  const votes = new Set<PaidFront>();
+  for (const level of order) {
+    const signal = signals[level];
+    knownPlaces ||= signal.places;
+    if (campaignPlaces && ((level === "campaign" && (input.mixed || audited)) || (level !== "ad" && ambiguousAd))) continue;
+    const options = new Set(candidates(level));
+    if (knownPlaces && options.size > 1 && options.has("franchise")) {
+      return { front: "places_unassigned", conflict: true } as const;
     }
-  });
-  return {
-    front: chosen ?? (knownPlaces ? "places_unassigned" : "unclassified"),
-    conflict: ambiguous || votes.size > 1 || (chosen === "franchise" && knownPlaces),
-  } as const;
+    // References to franchisees in Places creatives do not change the campaign's front.
+    if (knownPlaces) options.delete("franchise");
+    const localVotes = new Set([...signal.explicit, ...signal.text].filter(front => !knownPlaces || front !== "franchise"));
+    for (const vote of localVotes) votes.add(vote);
+    if (options.size > 1) {
+      if (knownPlaces) return { front: "places_unassigned", conflict: true } as const;
+      ambiguousParent = true;
+      continue;
+    }
+    if (options.size === 1) {
+      const front = [...options][0];
+      // Places can intentionally contain several subcategories; retain useful conflict diagnostics.
+      if (campaignPlaces) for (const other of levels) {
+        if (other === level || (other === "campaign" && (input.mixed || audited)) || (other !== "ad" && ambiguousAd)) continue;
+        for (const vote of [...signals[other].explicit, ...signals[other].text]) if (isPlacesMedia(vote)) votes.add(vote);
+      }
+      return { front, conflict: ambiguousParent || votes.size > 1 } as const;
+    }
+    if (signal.places && !campaignPlaces && level !== "ad") {
+      // A parent identified as Places supplies the front while lower levels can supply its subcategory.
+      for (const lower of order.slice(order.indexOf(level) + 1)) {
+        const options = [...candidates(lower)].filter(isPlacesMedia);
+        if (options.length > 1) return { front: "places_unassigned", conflict: true } as const;
+        if (options.length === 1) return { front: options[0], conflict: false } as const;
+      }
+      return { front: "places_unassigned", conflict: false } as const;
+    }
+  }
+  return { front: knownPlaces ? "places_unassigned" : "unclassified", conflict: ambiguousParent } as const;
 }
 
 /** Resource and keyword reports on Google follow the commercial campaign. */

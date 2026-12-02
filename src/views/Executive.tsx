@@ -7,7 +7,6 @@ import { PeriodTrends } from "../components/PeriodTrends";
 import { MonthlyPacing } from "../components/MonthlyPacing";
 import type { PaidPacingState } from "../lib/use-paid-pacing-coverage";
 import { CampaignTable } from "../components/CampaignTable";
-import { CommercialCoverage } from "../components/CommercialCoverage";
 import { NetworkHero } from "../components/NetworkHero";
 import { isDemoMode } from "../lib/api";
 import { compact, conversionCount, dateTime, integer, money, percent, shortDate } from "../lib/format";
@@ -83,7 +82,6 @@ export function ExecutiveView({ data, range, today, onNavigate, showMonthlyPacin
       {isDemoMode && <div className="demo-note" role="status"><AlertTriangle size={16} /><span><b>Modo demonstração.</b> Os indicadores de mídia, orgânico e CRM são ilustrativos.</span></div>}
       {!isDemoMode && data.manualSettingsSaved === false && <p className="manual-foot" role="status">Metas de referência inicial, ainda não confirmadas pela operação em Metas e ajustes.</p>}
 
-      {data.diagnostics && <CommercialCoverage data={data.diagnostics} />}
 
       <div className="grid grid-4">
         <Kpi label="Investimento em mídia" value={data.current.length ? all.current.spend : null} previous={data.previous.length ? all.previous.spend : null} format={money} accent="red" icon={<Wallet size={17} />} spark={sparkSpend} />

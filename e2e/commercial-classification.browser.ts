@@ -159,9 +159,7 @@ test("consolida Places uma vez e mantém a comparação ao editar o período", a
   await expect(campaign).toHaveCount(1);
   await expect(campaign).toContainText(currency(1264.83));
   await expect(campaign).toContainText("394");
-  await page.getByText("Conciliação da classificação").click();
-  await expect(page.getByText("Places sem subcategoria", { exact: true }).locator("..")).toContainText(currency(92.31));
-  await expect(page.getByText("Places sem subcategoria", { exact: true }).locator("..")).toContainText("7 leads");
+  await expect(page.getByText("Conciliação da classificação")).toHaveCount(0);
 
   await page.getByRole("button", { name: /Período/ }).click();
   const picker = page.getByRole("dialog", { name: "Escolher período" });

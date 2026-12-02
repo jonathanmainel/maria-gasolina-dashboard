@@ -22,15 +22,27 @@ describe("resolução de frente", () => {
     },
   );
 
-  it("prioriza anúncio, depois conjunto e campanha, e sinaliza conflito", () => {
+  it("prioriza a subcategoria do anúncio em campanhas de Places", () => {
     const campaign = { name: "[COND] Tráfego" };
     const group = { name: "[EMP] Grupo" };
     expect(resolveCommercialFront({ ...meta, campaign, group, ad: { name: "HOSPITAL" } })).toEqual({ front: "hospital", conflict: true });
     expect(resolveCommercialFront({ ...meta, campaign, group: { name: "EMPRESA" }, ad: { name: "Criativo" } }).front).toBe("company");
     expect(resolveCommercialFront({ ...meta, campaign, group: { name: "Sem segmento" } }).front).toBe("condominium");
     const places = { name: "PLACES - CRIATIVOS NOVOS" };
-    expect(resolveCommercialFront({ ...meta, campaign: places, ad: { name: "[FRANQ]" } })).toEqual({ front: "franchise", conflict: true });
+    expect(resolveCommercialFront({ ...meta, campaign: places, ad: { name: "[FRANQ]" } })).toEqual({ front: "places_unassigned", conflict: false });
     expect(resolveCommercialFront({ ...meta, campaign: places, ad: { name: "[HOSP]" } })).toEqual({ front: "hospital", conflict: false });
+    expect(resolveCommercialFront({ ...meta, campaign: places, ad: { name: "[FRANQ] [COND]" } })).toEqual({ front: "places_unassigned", conflict: true });
+  });
+
+  it("mantém anúncios sobre condomínios dentro da campanha de Expansão", () => {
+    const campaign = { name: "GT+ | LEAD NATIVO | CBO | FRANQUIA - TESTE DE NOVOS CRIATIVOS" };
+    expect(resolveCommercialFront({ ...meta, campaign, group: { name: "Condomínios" }, ad: { name: "AD3 - 150 CONDOMINIOS" } }))
+      .toEqual({ front: "franchise", conflict: false });
+    expect(resolveCommercialFront({ ...meta, campaign: { name: "Campanha sem frente" }, group: { name: "FRANQUIA" }, ad: { name: "HOSPITAL" } }).front).toBe("franchise");
+    expect(resolveCommercialFront({ ...meta, campaign: { name: "FRANQUIA CONDOMINIO" } }).front).toBe("unclassified");
+    expect(resolveCommercialFront({ ...meta, campaign: { name: "FRANQUIA CONDOMINIO" }, group: { name: "[EMP]" } }))
+      .toEqual({ front: "company", conflict: true });
+    expect(resolveCommercialFront({ ...meta, campaign: { name: "PLACES GERAL" } }).front).toBe("general");
   });
 
   it("protege uma associação confirmada e limita o ID à conta e ao tipo", () => {

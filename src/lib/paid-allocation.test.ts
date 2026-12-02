@@ -7,6 +7,26 @@ import { allocatePaidMedia } from "./paid-allocation";
 import { comparisonPeriod } from "./reporting-period";
 
 describe("conciliação das frentes de mídia", () => {
+  it("mantém o total da campanha de Expansão e classifica seus anúncios na mesma frente", () => {
+    const campaign = { ...campaignDays[0], campaign_id: "franchise-test", campaign_name: "GT+ | LEAD NATIVO | CBO | FRANQUIA - TESTE DE NOVOS CRIATIVOS", spend: 100, conversions: 10 };
+    const ad = { ...adDays[0], campaign_id: campaign.campaign_id, campaign_name: campaign.campaign_name, ad_name: "AD3 - 150 CONDOMINIOS", spend: 90, conversions: 8 };
+    const result = allocatePaidMedia([campaign], [ad], november);
+    expect(result.campaigns).toMatchObject([{ front: "franchise", spend: 100, leads: 10 }]);
+    expect(result.ads).toMatchObject([{ front: "franchise", adName: "AD3 - 150 CONDOMINIOS" }]);
+    expect(result.diagnostics.conflicts).toEqual([]);
+    expect(result.diagnostics.differences).toHaveLength(1);
+    expect(result.daily).toHaveLength(1);
+  });
+
+  it("preserva os totais de campanha do Google sem segmentar por anúncio", () => {
+    const campaign = { ...searchDay, campaign_id: "google-franchise", campaign_name: "FRANQUIA", spend: 100, conversions: 4.5 };
+    const ad = { ...adDays[0], source: "google_ads" as const, account_id: campaign.account_id, campaign_id: campaign.campaign_id,
+      campaign_name: campaign.campaign_name, metric_date: campaign.metric_date, ad_name: "CONDOMINIOS", spend: 80, conversions: 3 };
+    const result = allocatePaidMedia([campaign], [ad], november);
+    expect(result.campaigns).toMatchObject([{ front: "franchise", spend: 100, leads: 4.5 }]);
+    expect(result.ads).toMatchObject([{ front: "franchise" }]);
+    expect(result.daily).toHaveLength(1);
+  });
   it("reproduz os valores auditados, mantém zero observado e consolida a campanha uma vez", () => {
     const result = allocatePaidMedia(campaignDays, adDays, november);
     expect(result.diagnostics.differences).toEqual([]);
