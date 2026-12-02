@@ -1,14 +1,16 @@
 import { Check, Copy, Database, HardDrive, Link2, MonitorPlay, Moon, Printer, Sun } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { NetworkUnitsPanel } from "../components/NetworkUnitsPanel";
 import { ManualNumbersPanel } from "../components/ui/editable";
 import { Panel } from "../components/ui/primitives";
 import {
-  deliveryToValues, goalFields, goalsToValues, publicationFields, valuesToDelivery, valuesToGoals,
+  deliveryToValues, goalFields, publicationFields, valuesToDelivery, valuesToGoals,
 } from "../lib/manual-fields";
 import { useManualData, useSaveManualData } from "../lib/manual-inputs";
 import { useTheme } from "../theme";
 import { NETWORK_UNITS_IMPORT_READY } from "../lib/network-import-access";
+import { commercialBudget, placeBudgetFronts, validateCommercialBudget } from "../lib/commercial-goals";
+import { money } from "../lib/format";
 import type { CommercialAccess } from "../lib/commercial-access";
 import type { ManualBusinessData } from "../types";
 
@@ -34,16 +36,39 @@ export function ManualStorageNote({ storage, reason, hasSavedRecord = true }: { 
 }
 
 export function SettingsView({ shareUrl, onPresent, access }: { shareUrl: string; onPresent: () => void; access?: CommercialAccess }) {
-  const { data, storage, fallbackReason, hasSavedRecord } = useManualData();
+  const { data, configuredGoals, storage, fallbackReason, hasSavedRecord } = useManualData();
   const saveManual = useSaveManualData();
   const [copied, setCopied] = useState(false);
+  const [goalDraft, setGoalDraft] = useState<Record<string, string> | null>(null);
+  const onGoalDraftChange = useCallback((values: Record<string, string> | null) => setGoalDraft(values), []);
   const { theme, setTheme } = useTheme();
 
   const editable = !!access?.canEdit;
   const persist = (patch: Partial<ManualBusinessData>) => {
     if (!editable) return Promise.reject(new Error("Seu perfil não permite editar metas e configurações."));
-    return saveManual.mutateAsync({ ...data, ...patch });
+    return saveManual.mutateAsync({ ...data, goals: (configuredGoals ?? {}) as ManualBusinessData["goals"], ...patch });
   };
+  const draftNumbers = goalDraft && Object.fromEntries(Object.entries(goalDraft).flatMap(([key, raw]) => {
+    const value = Number(raw.replace(",", "."));
+    return raw.trim() && Number.isFinite(value) && value >= 0 ? [[key, value]] : [];
+  }));
+  const commercial = goalDraft ? draftNumbers! : data.commercialGoals ?? {};
+  const visibleGoals = goalDraft ? draftNumbers! : configuredGoals ?? {};
+  const budget = commercialBudget(visibleGoals, commercial);
+  const frontLabels = { condominium: "Condomínios", company: "Empresas", gym: "Academias", hospital: "Hospitais" };
+  const fields = [
+    { key: "media_budget", label: "Verba mensal total de mídia", kind: "currency" as const, optional: true, group: "Orçamento geral" },
+    { key: "places_percent", label: "Percentual da verba para Places", kind: "decimal" as const, optional: true, group: "Places", hint: "Sugestão inicial: 30% para Places e 70% para Expansão. Confirme ao salvar." },
+    ...goalFields.filter(field => ["leads_condominium", "cpl_condominium"].includes(field.key)).map(field => ({ ...field, optional: true })),
+    ...placeBudgetFronts.flatMap(front => [
+      { key: `${front}_budget`, label: "Verba mensal", kind: "currency" as const, optional: true, group: frontLabels[front] },
+      { key: `${front}_leads`, label: "Meta de leads", optional: true },
+      { key: `${front}_cpl`, label: "Meta de CPL", kind: "currency" as const, optional: true },
+    ]),
+    ...goalFields.filter(field => ["leads_franchise", "cpl_franchise"].includes(field.key)).map((field, index) => ({ ...field, optional: true, ...(index === 0 ? { group: "Expansão" } : {}) })),
+    ...goalFields.filter(field => !["media_budget", "leads_condominium", "cpl_condominium", "leads_franchise", "cpl_franchise"].includes(field.key)).map((field, index) => ({ ...field, optional: true, ...(index === 0 ? { group: "Demais metas" } : {}) })),
+  ];
+  const values = { ...configuredGoals, ...data.commercialGoals };
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(shareUrl);
@@ -74,9 +99,32 @@ export function SettingsView({ shareUrl, onPresent, access }: { shareUrl: string
           <ManualNumbersPanel
             title="Metas do mês"
             description="Alimentam o ritmo do mês, os anéis e as projeções"
-            fields={goalFields}
-            values={goalsToValues(data.goals)}
-            onSave={(next) => persist({ goals: valuesToGoals(next) })}
+            fields={fields}
+            values={values}
+            onDraftChange={onGoalDraftChange}
+            onSave={(next) => {
+              const nextGoals = Object.fromEntries(goalFields.flatMap(field => next[field.key] == null ? [] : [[field.key, next[field.key]]]));
+              const nextCommercial = Object.fromEntries(Object.entries(next).filter(([key]) => !goalFields.some(field => field.key === key)));
+              validateCommercialBudget(nextGoals, nextCommercial);
+              return persist({ goals: valuesToGoals(nextGoals), commercialGoals: nextCommercial });
+            }}
+            summary={<div className="manual-foot">
+              <p>Places: {budget ? money(budget.places) : "—"} · Expansão: {budget ? money(budget.expansion) : "—"}{commercial.places_percent != null ? ` (${100 - commercial.places_percent}%)` : ""}</p>
+              <p>Distribuído em Places: {budget ? money(budget.distributed) : "—"} · Reserva: {budget ? money(budget.remaining) : "—"}</p>
+              {budget && budget.remaining < 0 && <p role="alert">A soma das verbas das subcategorias supera a verba de Places. Ajuste os valores antes de salvar.</p>}
+              {placeBudgetFronts.map(front => {
+                const amount = commercial[`${front}_budget`]; const leads = commercial[`${front}_leads`]; const cpl = commercial[`${front}_cpl`];
+                const necessary = amount != null && leads != null && leads > 0 ? amount / leads : null;
+                return <p key={front}>{frontLabels[front]} · CPL necessário: {money(necessary)}{necessary != null && cpl != null && necessary < cpl ? " · inferior ao CPL máximo" : ""}</p>;
+              })}
+              {(["places", "expansion"] as const).map(front => {
+                const amount = budget?.[front]; const leads = front === "places" ? visibleGoals.leads_condominium : visibleGoals.leads_franchise;
+                const cpl = front === "places" ? visibleGoals.cpl_condominium : visibleGoals.cpl_franchise;
+                const necessary = amount != null && leads != null && leads > 0 ? amount / leads : null;
+                return <p key={front}>{front === "places" ? "Places" : "Expansão"} · CPL necessário: {money(necessary)}{necessary != null && cpl != null && necessary < cpl ? " · inferior ao CPL máximo" : ""}</p>;
+              })}
+              <p>Metas individuais de leads: {placeBudgetFronts.some(front => commercial[`${front}_leads`] != null) ? placeBudgetFronts.reduce((sum, front) => sum + (commercial[`${front}_leads`] ?? 0), 0) : "—"}{!placeBudgetFronts.every(front => commercial[`${front}_leads`] != null) ? " · distribuição incompleta" : ""}{visibleGoals.leads_condominium != null && placeBudgetFronts.some(front => commercial[`${front}_leads`] != null) && placeBudgetFronts.reduce((sum, front) => sum + (commercial[`${front}_leads`] ?? 0), 0) !== visibleGoals.leads_condominium ? " · diferente da meta consolidada" : ""}</p>
+            </div>}
             saveLabel="Salvar metas"
             readOnly={!editable}
           />

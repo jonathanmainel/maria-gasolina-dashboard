@@ -5,6 +5,7 @@ import { defaultFunnel, defaultResults, normalizeFunnel, normalizeResults } from
 import { supabase } from "./supabase";
 import { loadCommercialAccess } from "./commercial-access";
 import { assertManualWriteConfirmed } from "./manual-write";
+import { normalizeCommercialGoals } from "./commercial-goals";
 import type { Front, ManualBusinessData, ManualStorage } from "../types";
 
 // Configuracoes manuais (metas e conteudos) continuam no Supabase/localStorage.
@@ -76,6 +77,7 @@ export function normalize(raw: unknown, demo = isDemoMode): ManualBusinessData {
   const results = (front: Front) => demo && source.results?.[front] !== null ? normalizeResults(front, source.results?.[front], source.funnel?.[front]) : null;
   return {
     goals: numbers(defaultManualData.goals, source.goals),
+    commercialGoals: normalizeCommercialGoals(source.commercialGoals),
     funnel: { franchise: funnel("franchise"), condominium: funnel("condominium") },
     results: { franchise: results("franchise"), condominium: results("condominium") },
     // Só as chaves do padrão sobrevivem: campos de módulos removidos (entregas
@@ -93,7 +95,7 @@ function readLocal(): Pick<ManualDataResult, "data" | "configuredGoals"> {
       if (raw) {
         const payload: unknown = JSON.parse(raw);
         const data = normalize(payload);
-        return { data, configuredGoals: isDemoMode ? data.goals : configuredGoals(payload) };
+        return { data, configuredGoals: configuredGoals(payload) };
       }
     } catch { /* tenta a proxima fonte de configuracoes, sem alterar o original */ }
   }
@@ -101,7 +103,7 @@ function readLocal(): Pick<ManualDataResult, "data" | "configuredGoals"> {
 }
 
 function storagePayload(data: ManualBusinessData) {
-  return isDemoMode ? data : { goals: data.goals, delivery: data.delivery };
+  return isDemoMode ? data : { goals: data.goals, commercialGoals: data.commercialGoals, delivery: data.delivery };
 }
 
 function writeLocal(data: ManualBusinessData) {
@@ -141,8 +143,9 @@ export async function loadManualData(): Promise<ManualDataResult> {
 export async function saveManualData(next: ManualBusinessData): Promise<ManualDataResult> {
   const payload = normalize(next);
   if (isDemoMode) {
-    writeLocal(payload);
-    return { data: payload, configuredGoals: payload.goals, storage: "local", fallbackReason: "Modo demonstração" };
+    const explicitGoals = configuredGoals(next);
+    writeLocal({ ...payload, goals: explicitGoals as ManualBusinessData["goals"] });
+    return { data: payload, configuredGoals: explicitGoals, storage: "local", fallbackReason: "Modo demonstração" };
   }
 
   // Revalida a sessão e o vínculo a cada gravação, inclusive chamadas sem UI.
@@ -153,15 +156,16 @@ export async function saveManualData(next: ManualBusinessData): Promise<ManualDa
     : "Edição operacional bloqueada até a aprovação e configuração das permissões no Supabase.");
   if (!supabase || access.clientId == null || !access.userId) throw new Error("Não foi possível confirmar a autorização de escrita.");
 
-  const expected = { client_id: access.clientId, scope: MANUAL_SCOPE, payload: storagePayload(payload) };
+  const explicitGoals = configuredGoals(next);
+  const expected = { client_id: access.clientId, scope: MANUAL_SCOPE, payload: { ...storagePayload(payload), goals: explicitGoals } };
   const { data, error } = await supabase.from("dashboard_manual_inputs").upsert({
     ...expected, updated_at: new Date().toISOString(),
   }, { onConflict: "client_id,scope" }).select("client_id,scope,payload");
   // Só confirma o formulário/cache depois da representação correta do banco.
   if (error) throw error;
   assertManualWriteConfirmed(data, expected);
-  writeLocal(payload);
-  return { data: payload, configuredGoals: payload.goals, storage: "supabase", hasSavedRecord: true };
+  writeLocal({ ...payload, goals: explicitGoals as ManualBusinessData["goals"] });
+  return { data: payload, configuredGoals: explicitGoals, storage: "supabase", hasSavedRecord: true };
 }
 
 export const manualDataKey = ["manual-business-data", CLIENT_SLUG, "commercial-empty-v2"] as const;

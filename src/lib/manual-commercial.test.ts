@@ -109,6 +109,19 @@ describe("ausencia explicita e prioridade das configuracoes", () => {
 });
 
 describe("permissões de persistência de metas e configurações",()=>{
+  it("persiste e recupera metas individuais e preserva ausência ao limpar um campo", async () => {
+    state.remote=true;state.ready=true;state.role="editor";
+    const initial = { ...legacy, commercialGoals: { places_percent: 30, condominium_budget: 1200, company_leads: 15 } };
+    await saveManualData(initial);
+    state.payload = state.writes[0].payload;
+    const loaded = await loadManualData();
+    expect(loaded.data.commercialGoals).toEqual(initial.commercialGoals);
+    expect(loaded.configuredGoals?.leads_condominium).toBe(legacy.goals.leads_condominium);
+    await saveManualData({ ...loaded.data, goals: loaded.configuredGoals as typeof legacy.goals, commercialGoals: { places_percent: 30 } });
+    state.payload = state.writes[1].payload;
+    expect((await loadManualData()).data.commercialGoals).toEqual({ places_percent: 30 });
+    expect((state.writes[1].payload as any).delivery).toEqual(legacy.delivery);
+  });
   it.each(["viewer","editor","admin"])("%s não grava antes da liberação operacional",async role=>{
     state.remote=true;state.role=role;
     await expect(saveManualData(legacy)).rejects.toThrow("bloqueada");

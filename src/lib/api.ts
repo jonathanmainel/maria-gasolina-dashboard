@@ -355,7 +355,7 @@ export async function getFrontData(range: DateRange, previous = comparisonPeriod
     };
   });
 
-  // Metadados existentes classificam os anúncios antes do ranking; só os Top 9
+  // Metadados existentes classificam os anúncios antes do ranking; só os Top 6
   // de cada tipo/frente recebem URLs assinadas. A mesma leitura atende os dois
   // grupos, sem downloads de imagem ou chamadas à Meta para descobrir o formato.
   // Todas as métricas acima já estão finais; arte ausente não remove anúncios.

@@ -201,6 +201,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 /* --------------------------------------------------------------- grid */
 .grid { display: grid; gap: 14px; }
 .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid-hero { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
@@ -963,12 +964,14 @@ tbody tr:hover { background: var(--surface-2); }
 }
 
 @media (max-width: 1240px) {
+  .grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .grid-hero, .grid-wide { grid-template-columns: 1fr; }
   .creative-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 980px) {
+  .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :root { --sidebar: 0px; }
   .sidebar { width: 264px; transform: translateX(-100%); box-shadow: var(--shadow); }
   .sidebar.open { transform: none; }
@@ -998,7 +1001,7 @@ tbody tr:hover { background: var(--surface-2); }
   .login-logo { display: flex; margin-bottom: 22px; }
 }
 @media (max-width: 640px) {
-  .grid-4, .grid-6 { grid-template-columns: 1fr; }
+  .grid-4, .grid-5, .grid-6 { grid-template-columns: 1fr; }
   /* KPIs vazios não têm valor nem sparkline: duas colunas evitam seis cartões altos em sequência. */
   .grid-6.kpi-grid-empty { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .panel-controls { justify-content: flex-start; }

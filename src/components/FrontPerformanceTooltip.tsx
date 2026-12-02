@@ -14,6 +14,6 @@ export function FrontPerformanceTooltip({ active, payload }: Props) {
     <strong>{point.period}</strong>
     <div><span><i style={{ background: "var(--gold)" }} />Leads</span><b>{conversionCount(point.leads)}</b></div>
     <div><span><i style={{ background: "var(--green)" }} />Investimento</span><b>{money(point.spend)}</b></div>
-    <div><span>CPL</span><b>{money(point.leads > 0 ? point.cpl : null)}</b></div>
+    <div><span>CPL</span><b>{money(point.leads != null && point.leads > 0 ? point.cpl : null)}</b></div>
   </div>;
 }

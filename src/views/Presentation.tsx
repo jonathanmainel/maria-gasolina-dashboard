@@ -2,13 +2,14 @@ import { ChevronLeft, ChevronRight, Clapperboard, Film, GalleryHorizontalEnd, Im
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { lazy, Suspense } from "react";
 const BrazilMap = lazy(() => import("../components/three/BrazilMap").then((m) => ({ default: m.BrazilMap })));
-import { AnimatedNumber, Funnel, Kpi, Pacing, Ring } from "../components/ui/primitives";
+import { AnimatedNumber, Funnel, Kpi, Pacing } from "../components/ui/primitives";
 import { MonthlyPacing } from "../components/MonthlyPacing";
 import type { PaidPacingState } from "../lib/use-paid-pacing-coverage";
 import { brandLogoUrl } from "../lib/app-path";
 import { isDemoMode } from "../lib/api";
 import { compact, conversionCount, integer, money, percent, shortDate } from "../lib/format";
-import { useGoals } from "../lib/goals";
+import { commercialBudget } from "../lib/commercial-goals";
+import { monthlyProjection } from "../lib/monthly-pacing";
 import { monthProgress } from "../lib/metrics";
 import { toMapCities, useNetworkUnits } from "../lib/network-units";
 import { frontMeta, type DashboardData } from "../lib/use-dashboard";
@@ -34,7 +35,6 @@ export function Presentation({ data, range, periodNote, showMonthlyPacing = true
   const [localDemo, setLocalDemo] = useState(false);
   const illustrative = onCommercialDemoChange ? commercialDemo : localDemo;
   const setIllustrative = (next: boolean) => { setLocalDemo(next); onCommercialDemoChange?.(next); };
-  const goals = useGoals();
   const layout = presentationLayout(viewport.width, viewport.height);
   const slides = useMemo(() => presentationSlides(data.creatives, viewport.width, viewport.height, showMonthlyPacing), [data.creatives, viewport, showMonthlyPacing]);
   const currentIndex = Math.min(index, slides.length - 1);
@@ -84,7 +84,7 @@ export function Presentation({ data, range, periodNote, showMonthlyPacing = true
     </header>
     <div className="present-slide" data-slide={slide.id} data-kind={slide.kind} key={slide.id}>
       {slide.kind === 'executive' && <ExecutiveSlide data={data} />}{slide.kind === 'pacing' && <MonthlyPacing data={data} range={range} pacing={pacing} page={{ offset: slide.offset ?? 0, count: slide.count ?? 5 }} />}
-      {slide.kind === 'front' && <FrontSlide data={data} range={range} front={slide.front! as Front} goals={goals} />}
+      {slide.kind === 'front' && <FrontSlide data={data} range={range} front={slide.front! as Front} showMonthlyPacing={showMonthlyPacing} pacing={pacing} />}
       {slide.kind === 'creatives' && <section className="presentation-creatives" aria-label={`${slide.category === "video" ? "Vídeos" : "Estáticos"} por leads`} data-category={slide.category}><div className="creative-grid" style={{gridTemplateColumns: `repeat(${slide.count}, minmax(0, 1fr))`}}>{rankCreatives(data.creatives, slide.front! as Front, slide.category).slice(slide.offset, (slide.offset ?? 0) + slide.count!).map((c, i) => <CreativeCard key={c.key ?? c.id} c={c} rank={(slide.offset ?? 0) + i + 1} />)}</div></section>}
       {slide.kind === 'crm' && <CommercialSlide data={data} range={range} front={slide.front!} illustrative={illustrative} offset={slide.offset!} count={slide.count!} onFrontChange={front => { onSalesFrontChange?.(front); setIndex(slides.findIndex(item => item.id === `${front}-crm-0`)); }} />}
       {slide.kind.startsWith('organic') && <OrganicSlide data={data} postsOnly={slide.kind === 'organic-posts'} />}
@@ -137,24 +137,33 @@ function ExecutiveSlide({ data }: { data: DashboardData }) {
   );
 }
 
-function FrontSlide({ data, front, goals, range }: { data: DashboardData; front: Front; goals: ReturnType<typeof useGoals>; range: DateRange }) {
+function FrontSlide({ data, front, range, showMonthlyPacing, pacing }: { data: DashboardData; front: Front; range: DateRange; showMonthlyPacing: boolean; pacing?: PaidPacingState }) {
   const b = data[front];
   const meta = frontMeta[front];
   const month = monthProgress(range);
-  const monthLeads = b.rows.filter((r) => r.date.slice(0, 7) === range.end.slice(0, 7)).reduce((s, r) => s + r.leads, 0);
+  const individual = data.commercialGoals ?? {};
+  const goals = data.configuredGoals;
+  const budget = commercialBudget(goals ?? {}, individual);
+  const leadGoal = front === "franchise" ? goals?.leads_franchise : individual.condominium_leads;
+  const cplGoal = front === "franchise" ? goals?.cpl_franchise : individual.condominium_cpl;
+  const budgetGoal = front === "franchise" ? budget?.expansion : individual.condominium_budget;
   return (
     <div style={{ display: "grid", gridTemplateRows: "auto minmax(0, 1fr)", gap: 18, minHeight: 0 }}>
-      <div className="grid grid-4">
+      <div className="grid grid-5">
         <Kpi label="Investimento" value={b.rows.length ? b.current.spend : null} previous={b.prevRows.length ? b.previous.spend : null} format={money} accent={meta.accent} />
-        <Kpi label={`Leads (${meta.leadWord})`} value={b.rows.length ? b.current.leads : null} previous={b.prevRows.length ? b.previous.leads : null} format={conversionCount} accent={meta.accent} />
+        <Kpi label="Leads" value={b.rows.length ? b.current.leads : null} previous={b.prevRows.length ? b.previous.leads : null} format={conversionCount} accent={meta.accent} />
         <Kpi label="Custo por lead" value={b.current.cpl} previous={b.previous.cpl} format={money} accent="green" lowerIsBetter />
-        <Kpi label="Conversão clique → lead" value={b.current.conv_rate} previous={b.previous.conv_rate} format={percent} accent="sky" />
+        <Kpi label="Cliques" value={b.rows.length ? b.current.clicks : null} previous={b.prevRows.length ? b.previous.clicks : null} format={integer} accent="navy" />
+        <Kpi label="Impressões" value={b.rows.length ? b.current.impressions : null} previous={b.prevRows.length ? b.previous.impressions : null} format={compact} accent="navy" />
       </div>
-      <div className="presentation-front-goals">
-        <section className="panel"><div className="panel-head"><div><h3>Meta do mês</h3></div></div>{front === "franchise" && <div className="pacing-list"><Pacing label="Leads · Expansão" actual={monthLeads} goal={data.configuredGoals?.leads_franchise} ratio={month.ratio} color={meta.color} format={conversionCount} /></div>}
-          <div className="ring-row" style={{ marginTop: 18 }}><Ring value={((b.current.cpl ?? 0) * 100) / (front === "franchise" ? goals.cpl_franchise : goals.cpl_condominium)} label="CPL em relação ao alvo" sub={`${money(b.current.cpl)} de ${money(front === "franchise" ? goals.cpl_franchise : goals.cpl_condominium)} · abaixo é melhor`} color="var(--green)" /></div>
-        </section>
-      </div>
+      {showMonthlyPacing && <section className="panel">
+        <div className="panel-head"><div><h3>Metas do mês</h3></div></div>
+        <div className="pacing-list">
+          <Pacing label={`Leads · ${front === "franchise" ? "Expansão" : "Condomínios"}`} actual={b.rows.length ? b.current.leads : null} goal={leadGoal} color={meta.color} format={conversionCount} kind="lead" projection={monthlyProjection(b.rows, "leads", pacing?.coverage?.leads, month.daysInMonth, leadGoal)} />
+          <Pacing label="Custo por lead" actual={b.current.cpl} goal={cplGoal} color="var(--green)" format={money} kind="limit" />
+          <Pacing label="Verba de mídia" actual={b.rows.length ? b.current.spend : null} goal={budgetGoal} color={meta.color} format={money} kind="budget" projection={monthlyProjection(b.rows, "spend", pacing?.coverage?.spend, month.daysInMonth, budgetGoal)} />
+        </div>
+      </section>}
     </div>
   );
 }

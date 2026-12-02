@@ -28,6 +28,37 @@ async function serveAudit(context: BrowserContext, baseURL: string | undefined) 
   return { audit, reads };
 }
 
+
+test("padroniza as frentes comerciais e respeita os filtros de plataforma", async ({ page, context, baseURL }, info) => {
+  const { audit } = await serveAudit(context, baseURL);
+  await page.clock.setFixedTime(new Date("2026-11-30T18:00:00Z"));
+  for (const [front, title] of [["condominium", "Captação de condomínios"], ["company", "Captação de empresas"], ["gym", "Captação de academias"], ["hospital", "Captação de hospitais"]] as const) {
+    await page.goto(`${url}?view=${front}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    await expect(page.locator(".grid-5 .kpi")).toHaveCount(5);
+    await expect(page.getByText("Conversão clique → lead", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Metas do mês" })).toBeVisible();
+    const panel = page.getByRole("heading", { name: "Metas do mês" }).locator("xpath=ancestor::section");
+    await expect(panel.locator(".pacing-label")).toHaveText([`Leads · ${front === "condominium" ? "Condomínios" : front === "company" ? "Empresas" : front === "gym" ? "Academias" : "Hospitais"}`, "Custo por lead", "Verba de mídia"]);
+    await page.getByRole("tab", { name: "Google Ads", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Metas do mês" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Meta Ads", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Criativos que mais geram leads" })).toHaveCount(0);
+    await page.getByRole("tab", { name: "Visão geral", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Metas do mês" })).toBeVisible();
+  }
+  for (const theme of ["dark", "light"]) {
+    if (theme === "light") await page.getByRole("button", { name: "Alternar tema" }).click();
+    for (const [width, height] of [[1440, 1000], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: info.outputPath(`comercial-${theme}-${width}.png`), fullPage: true, animations: "disabled" });
+    }
+  }
+  expect(audit.writes).toEqual([]);
+  expect(audit.blocked).toEqual([]);
+});
+
 test("usa as mesmas parcelas classificadas nos cards, campanhas, conjuntos e criativos", async ({ page, context, baseURL }) => {
   const { audit, reads } = await serveAudit(context, baseURL);
   await page.clock.setFixedTime(new Date("2026-11-30T18:00:00Z"));
@@ -64,7 +95,7 @@ test("usa as mesmas parcelas classificadas nos cards, campanhas, conjuntos e cri
   await expect(page.getByRole("row").filter({ hasText: currentCampaignName })).toContainText(currency(561.90));
   await expect(page.getByRole("row").filter({ hasText: "MORADORES CONDOMINIOS" })).toContainText("Reconhecimento");
   await page.getByRole("tab", { name: "Google Ads", exact: true }).click();
-  await expect(kpi(page, "Leads (indicações)")).toHaveText("1,25");
+  await expect(kpi(page, "Leads")).toHaveText("1,25");
   expect(reads.map(read => read.table)).toEqual(expect.arrayContaining(["dashboard_ad_daily", "dashboard_campaign_daily"]));
   expect(reads.every(read => read.order === "id.asc")).toBe(true);
   expect(reads.every(read => read.condition?.includes("metric_date.gte.2026-10-01") &&

@@ -389,6 +389,14 @@ export interface Goals {
   contracts_condominium: number;
 }
 
+export interface CommercialGoals {
+  places_percent?: number;
+  condominium_budget?: number; condominium_leads?: number; condominium_cpl?: number;
+  company_budget?: number; company_leads?: number; company_cpl?: number;
+  gym_budget?: number; gym_leads?: number; gym_cpl?: number;
+  hospital_budget?: number; hospital_leads?: number; hospital_cpl?: number;
+}
+
 /**
  * Conteúdos publicados no Instagram no mês, preenchidos à mão — sem origem
  * automática ainda. `posts_published`/`stories_published` também alimentam o
@@ -533,6 +541,7 @@ export interface ManualPeriodResults {
 /** Bloco único de dados de negócio manuais, persistido por cliente. */
 export interface ManualBusinessData {
   goals: Goals;
+  commercialGoals?: CommercialGoals;
   /** [SNAPSHOT] Foto do kanban por frente. */
   funnel: Record<Front, ManualFunnelInput | null>;
   /** [RESULTADO] Fechamentos e receita do período por frente. */

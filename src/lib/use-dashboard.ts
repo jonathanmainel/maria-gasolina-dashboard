@@ -67,6 +67,7 @@ export function useDashboard(range: DateRange, enabled = true, prev = comparison
       delivery: manual.data.delivery,
       goals: manual.data.goals,
       configuredGoals: manual.configuredGoals,
+      commercialGoals: manual.data.commercialGoals,
       manualStorage: manual.storage,
       manualSettingsSaved: manual.hasSavedRecord,
     };

@@ -55,7 +55,7 @@ async function verifyCards(page: Page, front: string, range: Range, channel = "a
   const spend = groups.reduce((sum, group) => sum + group.spend, 0);
   const leads = groups.reduce((sum, group) => sum + group.leads, 0);
   await expect(card(page, "Investimento")).toHaveText(money(spend));
-  await expect(card(page, front === "franchise" ? "Leads (candidatos)" : "Leads (indicações)")).toHaveText(integer(leads));
+  await expect(card(page, "Leads")).toHaveText(integer(leads));
   await expect(card(page, "Custo por lead")).toHaveText(leads ? money(spend / leads) : "—");
   return { spend, leads };
 }

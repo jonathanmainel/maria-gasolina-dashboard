@@ -42,7 +42,7 @@ export function DashboardPage() {
   const [organicScope, setOrganicScope] = useState<OrganicScope>("overview");
   const data = useDashboard(range, presenting || view !== "retaguarda", previous);
   const showMonthlyPacing = preset === "mtd";
-  const pacing = usePaidPacingCoverage(range, data.paidRows, showMonthlyPacing && (presenting || view === "executive") && !data.isLoading && !data.isError);
+  const pacing = usePaidPacingCoverage(range, data.paidRows, ((showMonthlyPacing && (presenting || view === "executive")) || (!presenting && (isPlaceFront(view) || view === "franchise"))) && !data.isLoading && !data.isError);
 
   const setParam = useCallback((key: string, value: string | null) => {
     setSearchParams((prev) => { const next = new URLSearchParams(prev); if (value == null) next.delete(key); else next.set(key, value); return next; }, { replace: true });
@@ -86,7 +86,7 @@ export function DashboardPage() {
         ) : view === "crm" ? (
           <CrmView data={data} range={range} readOnly={readOnly} preview={commercialPreview} onPreviewChange={setCommercialPreview} selectedFront={salesFront} onFrontChange={setSalesFront} />
         ) : isPlaceFront(view) ? (
-          <FrontView key={view} front={view} data={data} range={range} onNavigate={onViewChange} />
+          <FrontView key={view} front={view} data={data} range={range} today={today} showMonthlyPacing={showMonthlyPacing} pacing={pacing} onNavigate={onViewChange} />
         ) : viewState.isError ? (
           <div className="screen-state error" role="alert" style={{ minHeight: "60vh" }}><AlertCircle size={30} /><h1>{errorTitle}</h1><p>{viewState.error?.message ?? "Tente novamente em alguns instantes."}</p><button type="button" className="primary-button" onClick={() => void viewState.refetch()}>Tentar novamente</button></div>
         ) : viewState.isLoading ? (
@@ -94,7 +94,7 @@ export function DashboardPage() {
         ) : (
           <>
             {view === "executive" && <ExecutiveView data={data} range={range} today={today} showMonthlyPacing={showMonthlyPacing} pacing={pacing} onNavigate={onViewChange} />}
-            {view === "franchise" && <FrontView front="franchise" data={data} range={range} onNavigate={onViewChange} />}
+            {view === "franchise" && <FrontView front="franchise" data={data} range={range} today={today} showMonthlyPacing={showMonthlyPacing} pacing={pacing} onNavigate={onViewChange} />}
             {view === "organic" && <OrganicView data={data} scope={organicScope} onScopeChange={setOrganicScope} />}
             {view === "settings" && !readOnly && <SettingsView shareUrl={shareUrl} onPresent={onPresent} access={data.commercial?.access} />}
           </>

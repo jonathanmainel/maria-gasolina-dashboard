@@ -18,7 +18,7 @@ test("Condomínios × Empresas: valores existentes, filtros, gráfico vazio e re
   await page.getByRole("tab", { name: "Meta Ads", exact: true }).click();
   await page.getByRole("tab", { name: "Mensal", exact: true }).click();
   const before = await value(individual, "Investimento").textContent();
-  const metricLabels = [["Investimento", "Investimento"], ["Leads (indicações)", "Leads"], ["Custo por lead", "CPL"]] as const;
+  const metricLabels = [["Investimento", "Investimento"], ["Leads", "Leads"], ["Custo por lead", "CPL"]] as const;
   const indicators = new Map<string, string>();
   for (const [individualLabel, comparisonLabel] of metricLabels) {
     indicators.set(comparisonLabel, (await value(individual, individualLabel).textContent())!);

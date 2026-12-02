@@ -222,6 +222,7 @@ export function Pacing({ label, actual, goal, color, format, kind = "count", pro
       <div className="pacing-foot">
         {actual == null && <span>{absence}</span>}
         {attainment != null && <span>{Math.round(attainment)}% da meta{over && ` · ${overflowLabel}`}</span>}
+        {kind === "limit" && actual != null && goalDefined && <b style={{ color: over ? "var(--red-text)" : "var(--green-text)" }}>{over ? "Acima da meta" : "Dentro da meta"}</b>}
         {projection && <span className="pacing-projection" title={`Extrapolação linear dos dias completos confirmados.${projection.deviation == null ? "" : ` Desvio em relação à meta de ${percent(projection.deviation)}.`}`}>
           {status && <b style={{ color: statusColor }}>{pacingStatusLabel[status]} · </b>}projeção {format(projection.projected)}
           <small> · {projection.completeDays} {projection.completeDays === 1 ? "dia confirmado" : "dias confirmados"}</small>

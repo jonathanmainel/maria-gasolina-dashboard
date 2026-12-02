@@ -11,7 +11,7 @@ import type { Creative, CommercialFront } from "../types";
 //
 // A ordem importa: filtra canal e frente ANTES de ordenar e recortar. Ordenar
 // Meta junto com Google e só depois remover o Google deixaria buracos no
-// ranking e gastaria as vagas do Top 9 com peças que nunca são exibidas — era
+// ranking e gastaria as vagas do Top 6 com peças que nunca são exibidas — era
 // exatamente assim que os previews vinham sendo buscados.
 // ---------------------------------------------------------------------------
 
@@ -19,7 +19,7 @@ import type { Creative, CommercialFront } from "../types";
 export const CREATIVE_RANKING_PREVIEW = 3;
 
 /** Teto de cards e previews por categoria de cada frente. */
-export const CREATIVE_RANKING_LIMIT = 9;
+export const CREATIVE_RANKING_LIMIT = 6;
 
 export const CREATIVE_CATEGORIES = ["video", "static"] as const;
 export type CreativeCategory = typeof CREATIVE_CATEGORIES[number];

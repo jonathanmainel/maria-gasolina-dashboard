@@ -62,7 +62,18 @@ describe("creative ranking expansion", () => {
     preview_url: `https://storage.example/creative-${index + 1}.jpg`,
   }));
 
-  it("shows Top 3, expands to at most 9, and collapses without changing rank", () => {
+  it.each([0, 3, 4, 6, 7, 9, 10])("limita a expansão com %i criativos", count => {
+    render(<CreativeRanking creatives={creatives.slice(0, count)} />);
+    expect(screen.queryAllByRole("button", { name: /Ampliar imagem:/ })).toHaveLength(Math.min(count, 3));
+    const expand = screen.queryByRole("button", { name: "Ver mais criativos" });
+    if (count <= 3) { expect(expand).toBeNull(); return; }
+    fireEvent.click(expand!);
+    expect(screen.queryAllByRole("button", { name: /Ampliar imagem:/ })).toHaveLength(Math.min(count, 6));
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar menos" }));
+    expect(screen.queryAllByRole("button", { name: /Ampliar imagem:/ })).toHaveLength(3);
+  });
+
+  it("shows Top 3, expands to at most 6, and collapses without changing rank", () => {
     const { container } = render(<CreativeRanking creatives={creatives} />);
     expect(screen.getAllByRole("button", { name: /Ampliar imagem:/ })).toHaveLength(3);
     expect([...container.querySelectorAll(".rank")].map((node) => node.textContent)).toEqual(["1", "2", "3"]);
@@ -70,8 +81,8 @@ describe("creative ranking expansion", () => {
     const expand = screen.getByRole("button", { name: "Ver mais criativos" });
     expect(expand.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(expand);
-    expect(screen.getAllByRole("button", { name: /Ampliar imagem:/ })).toHaveLength(9);
-    expect([...container.querySelectorAll(".rank")].map((node) => node.textContent)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+    expect(screen.getAllByRole("button", { name: /Ampliar imagem:/ })).toHaveLength(6);
+    expect([...container.querySelectorAll(".rank")].map((node) => node.textContent)).toEqual(["1", "2", "3", "4", "5", "6"]);
 
     fireEvent.click(screen.getByRole("button", { name: "Mostrar menos" }));
     expect(screen.getAllByRole("button", { name: /Ampliar imagem:/ })).toHaveLength(3);
@@ -83,7 +94,7 @@ describe("creative ranking expansion", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ver mais criativos" }));
     rerender(<CreativeRanking creatives={creatives.map(item => ({ ...item, leads: item.leads + 1 }))} />);
     expect(screen.getByRole("button", { name: "Mostrar menos" }).getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getAllByRole("button", { name: /Ampliar imagem:/ })).toHaveLength(9);
+    expect(screen.getAllByRole("button", { name: /Ampliar imagem:/ })).toHaveLength(6);
   });
 
   it("does not show expansion with three or fewer creatives", () => {
@@ -95,7 +106,7 @@ describe("creative ranking expansion", () => {
     expect(screen.getAllByRole("button", { name: /Ampliar imagem:/ })).toHaveLength(2);
   });
 
-  it("anúncios do Google nunca ocupam vaga do Top 9, porque não chegam até aqui", () => {
+  it("anúncios do Google nunca ocupam vaga do Top 6, porque não chegam até aqui", () => {
     // A seção recebe a lista já filtrada por rankCreatives; o card do Google só
     // apareceria se o filtro tivesse escapado, então seis peças Meta + Google
     // filtrado devem render exatamente seis cards.

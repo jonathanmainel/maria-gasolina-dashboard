@@ -62,13 +62,14 @@ interface Props {
   onSave: (next: Record<string, number>) => Promise<unknown>;
   /** Bloco de leitura opcional exibido acima dos campos (métricas derivadas, por exemplo). */
   summary?: ReactNode;
+  onDraftChange?: (values: Record<string, string> | null) => void;
   footNote?: ReactNode;
   saveLabel?: string;
   /** Somente leitura: preserva valores e impede abrir/enviar o editor. */
   readOnly?: boolean;
 }
 
-export function ManualNumbersPanel({ title, description, badge, fields, values, onSave, summary, footNote, saveLabel = "Salvar", readOnly = false }: Props) {
+export function ManualNumbersPanel({ title, description, badge, fields, values, onSave, summary, onDraftChange, footNote, saveLabel = "Salvar", readOnly = false }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>(() => toDraft(values));
   const [invalid, setInvalid] = useState<string[]>([]);
@@ -81,6 +82,7 @@ export function ManualNumbersPanel({ title, description, badge, fields, values, 
   useEffect(() => { if (!saved) return; const timer = window.setTimeout(() => setSaved(false), 2600); return () => window.clearTimeout(timer); }, [saved]);
 
   useEffect(() => { if (readOnly) { setEditing(false); setInvalid([]); setError(null); setSaved(false); } }, [readOnly]);
+  useEffect(() => { onDraftChange?.(editing ? draft : null); }, [editing, draft, onDraftChange]);
 
   const sections = toSections(fields);
 
