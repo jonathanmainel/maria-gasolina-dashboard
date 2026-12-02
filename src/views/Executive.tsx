@@ -91,7 +91,7 @@ export function ExecutiveView({ data, range, today, onNavigate, showMonthlyPacin
       </div>
 
       <PeriodTrends range={range} today={today} paidRows={data.paidRows} organicRows={data.organicRows}
-        organicAvailable={organicAvailable} onExpansion={() => onNavigate("franchise")} onOrganic={() => onNavigate("organic")}
+        organicAvailable={organicAvailable} onExpansion={() => onNavigate("franchise")}
         onPlaces={() => {
           const table = placesTable.current;
           if (!table) return;

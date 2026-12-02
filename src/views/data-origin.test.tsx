@@ -67,9 +67,7 @@ describe("origem do Organico nas visualizacoes operacionais", () => {
       expect(kpi(label).querySelector(".delta")).toBeNull();
       expect(kpi(label).querySelector(".kpi-foot")?.textContent).toContain("Integração orgânica pendente");
     }
-    const card = screen.getByRole("link", { name: "Orgânico" });
-    expect(card.textContent).toContain("Dados reais de Instagram e Facebook ainda não disponíveis");
-    expect(card.querySelector(".front-meta")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Orgânico" })).toBeNull();
     expect(screen.queryByText("Orgânico (DMs + perfil)")).toBeNull();
     expect(screen.queryByText("Modo demonstração.")).toBeNull();
     expect(value("Investimento em mídia")).toBe(money(900));

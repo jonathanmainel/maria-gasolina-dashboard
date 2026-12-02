@@ -15,10 +15,9 @@ interface PeriodTrendsProps {
   organicAvailable: boolean;
   onPlaces: () => void;
   onExpansion: () => void;
-  onOrganic: () => void;
 }
 
-export function PeriodTrends({ range, today, paidRows, organicRows, organicAvailable, onPlaces, onExpansion, onOrganic }: PeriodTrendsProps) {
+export function PeriodTrends({ range, today, paidRows, organicRows, organicAvailable, onPlaces, onExpansion }: PeriodTrendsProps) {
   const trends = periodTrends(range, today, paidRows, organicAvailable ? organicRows : []);
   if (!trends) return (
     <section className="period-trends" aria-labelledby="period-trends-title">
@@ -52,18 +51,12 @@ export function PeriodTrends({ range, today, paidRows, organicRows, organicAvail
           <TrendKpi label="Novos seguidores" metric={followers} format={integer} accent="violet" icon={<UserPlus size={15} />} earlier={earlier} unavailable={organicAvailable ? undefined : "Integração orgânica pendente"} />
         </div>
         <h3 className="trends-front-title">Tendências por frente</h3>
-        <div className="grid grid-3">
+        <div className="grid grid-2">
           <TrendFrontCard front="condominium" label="Places" onClick={onPlaces}>
             <PaidFrontTrends data={places} color="var(--gold)" earlier={earlier} />
           </TrendFrontCard>
           <TrendFrontCard front="franchise" label="Expansão" onClick={onExpansion}>
             <PaidFrontTrends data={expansion} color="var(--red)" earlier={earlier} />
-          </TrendFrontCard>
-          <TrendFrontCard front="organic" label="Orgânico" onClick={onOrganic}>
-            {organicAvailable ? <>
-              <FrontLeadMetric label="Novos seguidores" metric={followers} format={integer} earlier={earlier} />
-              <Sparkline className="front-spark" points={followers.points} color="var(--violet)" />
-            </> : <div className="empty-state" role="status">Integração orgânica pendente. Dados reais de Instagram e Facebook ainda não disponíveis.</div>}
           </TrendFrontCard>
         </div>
       </>}
@@ -86,7 +79,7 @@ function previousValue(value: TrendMetric["earlier"], format: (n: number) => str
   return value == null ? `Referência indisponível ${earlier}` : `${format(value)} ${earlier}`;
 }
 
-function TrendFrontCard({ front, label, onClick, children }: { front: "condominium" | "franchise" | "organic"; label: string; onClick: () => void; children: ReactNode }) {
+function TrendFrontCard({ front, label, onClick, children }: { front: "condominium" | "franchise"; label: string; onClick: () => void; children: ReactNode }) {
   const tilt = useTilt<HTMLElement>(6);
   return (
     <article ref={tilt.ref} onMouseMove={tilt.onMouseMove} onMouseLeave={tilt.onMouseLeave}
@@ -103,24 +96,24 @@ function TrendFrontCard({ front, label, onClick, children }: { front: "condomini
 }
 
 function PaidFrontTrends({ data, color, earlier }: { data: { leads: TrendMetric; spend: TrendMetric; cpl: TrendMetric }; color: string; earlier: string }) {
+  const { leads } = data;
   return <>
-    <FrontLeadMetric label="Leads" metric={data.leads} format={conversionCount} earlier={earlier} />
-    <Sparkline className="front-spark" points={data.leads.points} color={color} />
+    <div className="front-main">
+      <strong><AnimatedNumber value={leads.recent} format={conversionCount} /></strong>
+      <small>Leads</small>
+      <Delta current={leads.recent} previous={leads.earlier} comparison="internal" />
+    </div>
+    <small className="trends-front-reference">{previousValue(leads.earlier, conversionCount, earlier)}</small>
+    <Sparkline className="front-spark" points={leads.points} color={color} />
     <div className="front-meta trends-front-meta">
       <FrontCostMetric label="Investimento" metric={data.spend} lowerIsBetter />
       <FrontCostMetric label="CPL" metric={data.cpl} lowerIsBetter />
+      <div>
+        <small>Taxa de conversão</small>
+        <b>Indisponível</b>
+        <small className="trends-front-reference">Sem base comparável de cliques elegíveis</small>
+      </div>
     </div>
-  </>;
-}
-
-function FrontLeadMetric({ label, metric, format, earlier }: { label: string; metric: TrendMetric; format: (n: number) => string; earlier: string }) {
-  return <>
-    <div className="front-main">
-      <strong><AnimatedNumber value={metric.recent} format={format} /></strong>
-      <small>{label}</small>
-      <Delta current={metric.recent} previous={metric.earlier} comparison="internal" />
-    </div>
-    <small className="trends-front-reference">{previousValue(metric.earlier, format, earlier)}</small>
   </>;
 }
 

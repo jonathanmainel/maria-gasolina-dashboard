@@ -318,7 +318,6 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .front-card::after { content: ""; position: absolute; width: 260px; height: 260px; right: -120px; bottom: -150px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--fc) 30%, transparent), transparent 65%); pointer-events: none; }
 .front-card.franchise { --fc: var(--red); }
 .front-card.condominium { --fc: var(--gold); }
-.front-card.organic { --fc: var(--violet); }
 .front-card.crm { --fc: var(--sky); }
 .front-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .front-card-head :is(h3, h4) { margin: 0; display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 720; letter-spacing: -.01em; }
@@ -353,8 +352,15 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .period-trends .front-main { align-items: baseline; gap: 6px 10px; }
 .period-trends .front-main strong { font-size: clamp(24px, 14cqw, 38px); overflow-wrap: anywhere; }
 .period-trends .front-spark { height: 32px; margin-top: 4px; }
-.front-card .trends-front-meta { grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr)); margin-top: 8px; }
+.front-card .trends-front-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 8px; }
 .front-card .trends-front-meta > div:first-child { grid-column: auto; }
+@container (max-width: 330px) {
+  .front-card .trends-front-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .front-card .trends-front-meta > div:last-child { grid-column: 1 / -1; }
+}
+@container (max-width: 210px) {
+  .front-card .trends-front-meta { grid-template-columns: minmax(0, 1fr); }
+}
 .trends-front-meta > div { padding: 8px; overflow-wrap: anywhere; }
 .trends-front-meta .trends-front-value { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; }
 .trends-front-value b { margin: 0; }
@@ -362,7 +368,6 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .period-trends .delta[data-flat] { color: var(--muted); background: var(--surface-2); }
 .period-trends .delta[data-flat] svg { display: none; }
 .period-trends .trends-front-reference { display: block; margin-top: 4px; color: var(--muted-2); font-size: 11px; font-weight: 550; text-transform: none; letter-spacing: normal; }
-.period-trends .front-card .empty-state { min-height: 0; margin-top: 14px; padding: 12px; }
 
 /* ------------------------------------------------------------ pacing */
 .pacing-list { display: grid; gap: 14px; }
