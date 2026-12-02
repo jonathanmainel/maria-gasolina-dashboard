@@ -75,7 +75,7 @@ export function Presentation({ data, range, periodNote, showMonthlyPacing = true
     if (salesFront && salesFront !== "franchise") setIndex(slides.findIndex(item => item.id === `${salesFront}-crm-0`));
   }, [salesFront]);
   const period = `${shortDate(range.start)} a ${shortDate(range.end)}`;
-  const title = slide.kind === 'executive' ? 'O crescimento da rede' : slide.kind === 'pacing' ? 'Ritmo do mês' : slide.kind.startsWith('organic') ? (slide.kind === 'organic' ? 'Presença orgânica' : 'Destaques orgânicos') : `${commercialFronts[slide.front!].short} · ${slide.kind === 'creatives' ? `${slide.category === 'video' ? 'Vídeos' : 'Estáticos'} por leads` : slide.kind === 'crm' ? 'Pipeline comercial' : 'Resultados de mídia'}`;
+  const title = slide.kind === 'executive' ? 'O crescimento da rede' : slide.kind === 'pacing' ? 'Ritmo do mês' : slide.kind.startsWith('organic') ? (slide.kind === 'organic' ? 'Presença orgânica' : 'Destaques orgânicos') : `${slide.kind === 'crm' && slide.front === 'franchise' ? 'Expansão' : commercialFronts[slide.front!].short} · ${slide.kind === 'creatives' ? `${slide.category === 'video' ? 'Vídeos' : 'Estáticos'} por leads` : slide.kind === 'crm' ? 'Pipeline comercial' : 'Resultados de mídia'}`;
   return <div className="present responsive-present" style={{ '--presentation-scale': layout.scale } as CSSProperties}>
     <div className="ambient" />
     <header className="present-top">
@@ -109,9 +109,9 @@ function CommercialSlide({ data, range, front, illustrative, offset, count, onFr
     <div className="grid grid-3">
       <Kpi label="Contratos no período" value={crm.contracts} format={integer} accent="gold" hideDelta />
       <Kpi label="Receita no período" value={crm.revenue} format={money} accent="green" hideDelta />
-      <Kpi label="Oportunidades abertas" value={crm.open_opportunities} format={integer} accent="sky" hideDelta />
+      <Kpi label="Oportunidades abertas" value={front === "franchise" || front === "condominium" ? crm.open_opportunities : null} format={integer} accent="sky" hideDelta />
     </div>
-    <section className="panel presentation-funnel" style={{ "--stage-count": Math.min(count, crm.stages.length - offset) } as CSSProperties}><div className="panel-head"><div><h3>Pipeline · {commercialFronts[front].short}</h3><p>Etapas {offset + 1} a {Math.min(offset + count, crm.stages.length)} de {crm.stages.length} · estoque atual por etapa</p></div></div><Funnel stages={crm.stages.slice(offset, offset + count)} color={commercialFronts[front].color} format={integer} pipelineTotal={crm.stages.filter(stage => stage.kind === "commercial").reduce((sum, stage) => sum + (stage.count ?? 0), 0)} dense /></section>
+    <section className="panel presentation-funnel" style={{ "--stage-count": Math.min(count, crm.stages.length - offset) } as CSSProperties}><div className="panel-head"><div><h3>Pipeline · {front === "franchise" ? "Expansão" : commercialFronts[front].short}</h3><p>Os valores representam o estoque de registros em cada etapa, não a conversão entre etapas.</p></div></div>{front !== "franchise" && front !== "condominium" ? <div className="empty-state">Etapas comerciais desta frente aguardam configuração.</div> : crm.snapshot_available ? <Funnel stages={crm.stages.slice(offset, offset + count).map(stage => ({ ...stage, avg_days: null }))} color={commercialFronts[front].color} format={integer} dense showShare={false} /> : <div className="empty-state">Aguardando preenchimento manual.</div>}</section>
   </div>;
 }
 

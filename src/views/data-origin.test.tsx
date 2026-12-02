@@ -259,7 +259,8 @@ describe("ausencia comercial nas superficies consolidadas", () => {
     for (const front of ['franchise','condominium']) {
       goToSlide(`${front}-crm-0`);
       for (const label of ["Contratos no período", "Receita no período", "Oportunidades abertas"]) expect(value(label)).toBe("—");
-      expect(document.querySelectorAll(".funnel3d-row-bottom b").length).toBeGreaterThan(0);
+      expect(document.querySelectorAll(".funnel3d-row-bottom b").length).toBe(0);
+      expect(screen.getAllByText("Aguardando preenchimento manual.").length).toBeGreaterThan(0);
     }
   });
 });

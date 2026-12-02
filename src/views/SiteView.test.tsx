@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { cloneElement, isValidElement, type ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { comparisonPeriod } from "../lib/reporting-period";
+import { PeriodComparisonProvider } from "../components/ui/period-comparison";
 import type { AllItems } from "../lib/api";
 import type { AnalyticsAcquisitionItem, AnalyticsDailyMetric, AnalyticsEventItem, AnalyticsKpis, AnalyticsLandingPageItem, DateRange } from "../types";
 
@@ -152,6 +153,18 @@ describe("aba Site: cabeçalho e KPIs executivos", () => {
     expect(sessions.querySelector(".delta")!.textContent).toContain("16,7%");
   });
 
+  it("respeita o controle global e mostra as datas anteriores nos KPIs", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = (enabled: boolean) => <QueryClientProvider client={client}><PeriodComparisonProvider enabled={enabled} range={range} previous={{ start: "2026-08-11", end: "2026-08-24" }}><SiteView range={range} /></PeriodComparisonProvider></QueryClientProvider>;
+    const view = render(tree(true));
+    await waitFor(() => expect(view.container.querySelectorAll(".kpi")).toHaveLength(6));
+    expect(view.container.querySelectorAll(".period-comparison-reference")).toHaveLength(6);
+    expect(view.container.querySelector(".period-comparison-reference")?.textContent).toContain("de 11/08 a 24/08");
+    view.rerender(tree(false));
+    expect(view.container.querySelectorAll(".period-comparison-reference, .kpi .delta")).toHaveLength(0);
+    expect(view.container.querySelectorAll(".kpi-spark").length).toBeGreaterThan(0);
+  });
+
   it("respeita o período global em todas as consultas, sem date picker próprio", async () => {
     renderSite();
     await waitFor(() => expect(getSiteOverview).toHaveBeenCalledWith(range, comparisonPeriod(range).previous));
@@ -210,7 +223,7 @@ describe("aba Site: canais, aquisição, landing pages e eventos", () => {
     renderSite();
     const panel = await waitFor(() => screen.getByTestId("site-channel-performance"));
     const rows = [...panel.querySelectorAll(".channel-row")];
-    expect(rows.map((row) => row.querySelector("strong")!.textContent)).toEqual(["Cross-network", "Paid Search", "Organic Search"]);
+    expect(rows.map((row) => row.querySelector("strong")!.textContent)).toEqual(["Multirrede", "Pesquisa paga", "Pesquisa orgânica"]);
     expect(rows[0].textContent).toContain("1.200");
     expect(rows[0].textContent).toContain("48% engajamento");
     expect(rows[1].textContent).toContain("60 leads");
@@ -233,7 +246,10 @@ describe("aba Site: canais, aquisição, landing pages e eventos", () => {
     const headers = [...table.querySelectorAll("thead th")].map((th) => th.textContent?.trim());
     expect(headers).toEqual(["Canal", "Origem / mídia", "Sessões", "Sessões engajadas", "Taxa de engajamento", "Novos usuários", "Leads", "Taxa de conversão"]);
     const firstRow = table.querySelector("tbody tr")!;
-    expect(firstRow.textContent).toContain("Cross-network");
+    expect(firstRow.textContent).toContain("Multirrede");
+    expect(firstRow.textContent).toContain("google / cross-network");
+    expect(acquisitionItems[0].channel_group).toBe("Cross-network");
+    expect(table.querySelector(".mobile-row small")?.textContent).toBe("Multirrede");
   });
 
   it("permite reordenar a aquisição por leads", async () => {
@@ -242,41 +258,24 @@ describe("aba Site: canais, aquisição, landing pages e eventos", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Por leads" }));
     await waitFor(() => {
       const firstRow = screen.getByTestId("ga4-acquisition-table").querySelector("tbody tr")!;
-      expect(firstRow.textContent).toContain("Paid Search");
+      expect(firstRow.textContent).toContain("Pesquisa paga");
     });
   });
 
-  it("mostra Top landing pages em barras e a tabela sem coluna de conversões", async () => {
+  it("mantém as tabelas e remove os resumos redundantes", async () => {
     renderSite();
-    const top = await waitFor(() => screen.getByTestId("site-top-landing-pages"));
-    const bars = [...top.querySelectorAll(".channel-row")];
-    expect(bars).toHaveLength(3);
-    expect(bars[0].textContent).toContain("/seja-um-franqueado");
-    expect(bars[0].textContent).toContain("50% engajamento");
-    expect(bars[0].querySelector(".channel-track span")).not.toBeNull();
-
-    const table = screen.getByTestId("ga4-landing-pages-table");
-    const headers = [...table.querySelectorAll("thead th")].map((th) => th.textContent?.trim());
-    expect(headers).toEqual(["Página", "Sessões", "Sessões engajadas", "Taxa de engajamento", "Novos usuários", "Visualizações"]);
-    expect(headers).not.toContain("Conversões");
-    expect(headers).not.toContain("Taxa de conversão");
-  });
-
-  it("trata form_submit como Lead nos destaques e mantém o nome técnico só na tabela", async () => {
-    renderSite();
-    const highlights = await waitFor(() => screen.getByTestId("site-event-highlights"));
-    const cards = [...highlights.querySelectorAll(".event-highlight")];
-    expect(cards[0].querySelector("small")!.textContent).toBe("Leads");
-    // O contador anima de zero ate o valor final; esperar o repouso evita ler
-    // um quadro intermediario.
-    await waitFor(() => expect(cards[0].querySelector("strong")!.textContent).toBe("105"), { timeout: 4000 });
-    expect(highlights.textContent).not.toContain("form_submit");
-    expect(within(screen.getByTestId("ga4-events-table")).getAllByText("form_submit").length).toBeGreaterThan(0);
+    const table = await waitFor(() => screen.getByTestId("ga4-landing-pages-table"));
+    expect(screen.queryByTestId("site-top-landing-pages")).toBeNull();
+    expect([...table.querySelectorAll("thead th")].map(th => th.textContent?.trim())).toEqual(["Página", "Sessões", "Sessões engajadas", "Taxa de engajamento", "Novos usuários", "Visualizações"]);
+    const events = await waitFor(() => screen.getByTestId("ga4-events-table"));
+    expect(screen.queryByTestId("site-event-highlights")).toBeNull();
+    expect(within(events).getAllByText("form_submit").length).toBeGreaterThan(0);
+    expect(within(events).getByRole("button", { name: /Ordenar por Eventos principais/ })).toBeTruthy();
   });
 
   it("não exibe nenhum aviso de tracking, proxy ou conversão provisória", async () => {
     renderSite();
-    await waitFor(() => screen.getByTestId("site-event-highlights"));
+    await waitFor(() => screen.getByTestId("ga4-events-table"));
     const text = document.body.textContent ?? "";
     for (const forbidden of ["proxy", "provisóri", "em validação", "não validado", "inconsistente", "tracking"]) {
       expect(text.toLowerCase()).not.toContain(forbidden.toLowerCase());
@@ -285,7 +284,7 @@ describe("aba Site: canais, aquisição, landing pages e eventos", () => {
 
   it("não monta funil de sessões → form_start → form_submit nesta tela", async () => {
     renderSite();
-    await waitFor(() => screen.getByTestId("site-event-highlights"));
+    await waitFor(() => screen.getByTestId("ga4-events-table"));
     expect(document.querySelector(".funnel3d")).toBeNull();
   });
 });
@@ -332,7 +331,7 @@ describe("aba Site: carregamento, vazio e erro parcial", () => {
     renderSite();
     await waitFor(() => expect(pageText()).toContain("Não foi possível carregar os dados do site"), { timeout: 5000 });
     expect(screen.getByTestId("ga4-acquisition-table")).not.toBeNull();
-    expect(screen.getByTestId("site-top-landing-pages")).not.toBeNull();
+    expect(screen.getByTestId("ga4-landing-pages-table")).not.toBeNull();
     expect(screen.getByTestId("ga4-events-table")).not.toBeNull();
   });
 });

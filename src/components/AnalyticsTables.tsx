@@ -2,6 +2,7 @@ import { TableViewport } from "./ui/table-viewport";
 import { ChevronDown, ChevronsUpDown, ChevronUp } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { compact, integer, percent } from "../lib/format";
+import { ga4ChannelLabel } from "../lib/ga4-channel-label";
 import { ExpandableTableFooter, useExpandableRows } from "./ui/expandable-table";
 import type { AnalyticsAcquisitionItem, AnalyticsEventItem, AnalyticsLandingPageItem } from "../types";
 
@@ -63,7 +64,7 @@ export function AnalyticsAcquisitionTable({ items, resetToken = "", orderBy = "s
             <SortHead label="Taxa de conversão" field="lead_rate" current={sort} onClick={changeSort} />
           </tr></thead>
           <tbody>{rows.visibleRows.map((item) => <tr key={`${item.channel_group}:${item.source_medium}`}>
-            <td className="name-cell"><strong>{item.channel_group}</strong></td>
+            <td className="name-cell"><strong>{ga4ChannelLabel(item.channel_group)}</strong></td>
             <td className="name-cell">{item.source_medium}</td>
             <td>{integer(item.sessions)}</td><td>{integer(item.engaged_sessions)}</td>
             <td>{percent(item.engagement_rate)}</td><td>{integer(item.new_users)}</td><td>{integer(item.generate_leads)}</td><td>{percent(item.lead_rate)}</td>
@@ -75,7 +76,7 @@ export function AnalyticsAcquisitionTable({ items, resetToken = "", orderBy = "s
         const open = expanded === key;
         return <article className="mobile-row" key={key}>
           <button type="button" onClick={() => setExpanded(open ? null : key)} aria-expanded={open}>
-            <span><strong>{item.source_medium}</strong><small>{item.channel_group}</small></span>
+            <span><strong>{item.source_medium}</strong><small>{ga4ChannelLabel(item.channel_group)}</small></span>
             <span className="mobile-primary"><strong>{integer(item.sessions)} sessões</strong>{open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</span>
           </button>
           {open && <div className="mobile-details"><Metric label="Sessões engajadas" value={integer(item.engaged_sessions)} /><Metric label="Taxa de engajamento" value={percent(item.engagement_rate)} /><Metric label="Novos usuários" value={integer(item.new_users)} /><Metric label="Leads" value={integer(item.generate_leads)} /><Metric label="Taxa de conversão" value={percent(item.lead_rate)} /></div>}
@@ -156,7 +157,7 @@ export function AnalyticsEventsTable({ items, resetToken = "" }: SharedProps & {
             <SortHead label="Quantidade" field="event_count" current={sort} onClick={changeSort} />
             <SortHead label="Média diária" field="daily_average" current={sort} onClick={changeSort} />
             <SortHead label="Participação no total" field="share_of_total" current={sort} onClick={changeSort} />
-            <SortHead label="Key events" field="key_events" current={sort} onClick={changeSort} />
+            <SortHead label="Eventos principais" field="key_events" current={sort} onClick={changeSort} />
           </tr></thead>
           <tbody>{rows.visibleRows.map((item) => <tr key={item.event_name}>
             <td className="name-cell"><strong>{item.event_name}</strong></td><td>{integer(item.event_count)}</td>
@@ -171,7 +172,7 @@ export function AnalyticsEventsTable({ items, resetToken = "" }: SharedProps & {
             <span><strong>{item.event_name}</strong><small>Evento do site</small></span>
             <span className="mobile-primary"><strong>{integer(item.event_count)}</strong>{open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</span>
           </button>
-          {open && <div className="mobile-details"><Metric label="Média diária" value={compact(item.daily_average)} /><Metric label="Participação" value={percent(item.share_of_total)} /><Metric label="Key events" value={integer(item.key_events)} /></div>}
+          {open && <div className="mobile-details"><Metric label="Média diária" value={compact(item.daily_average)} /><Metric label="Participação" value={percent(item.share_of_total)} /><Metric label="Eventos principais" value={integer(item.key_events)} /></div>}
         </article>;
       })}</div>
       <ExpandableTableFooter rows={rows} />

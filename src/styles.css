@@ -520,7 +520,6 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 
 /* ------------------------------------------------------------ tables */
 .retaguarda-view .inline-error { flex-wrap: wrap; }
-.retaguarda-view #acompanhamento-diario { scroll-margin-top: calc(var(--topbar) + 16px); }
 .retaguarda-finance-note, .retaguarda-accounts, .retaguarda-versions { color: var(--muted); font-size: 12px; }
 .retaguarda-finance-note { margin: 12px 0; }
 .retaguarda-finance-form { margin-top: 14px; scroll-margin-top: calc(var(--topbar) + 16px); }
@@ -535,16 +534,6 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .retaguarda-finance-table summary { cursor: pointer; }
 .retaguarda-finance-table td > button { margin-top: 4px; }
 .retaguarda-versions { margin: 6px 0 0; padding: 0; list-style: none; }
-.retaguarda-history .desktop-table { display: block; }
-.retaguarda-history th[scope="colgroup"] { text-align: center; }
-.retaguarda-history th[rowspan], .retaguarda-history th[scope="row"] {
-  position: sticky;
-  left: 0;
-  text-align: left;
-  background: var(--surface-2);
-}
-.retaguarda-history th[scope="row"] { white-space: nowrap; }
-.retaguarda-history tfoot :is(th, td) { border-top: 1px solid var(--line); font-weight: 700; }
 .table-wrap { overflow: hidden; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); }
 .desktop-table { min-width: 0; }
 .table-scroll { max-width: 100%; overflow-x: auto; scrollbar-color: var(--muted-2) var(--surface-2); }
@@ -940,12 +929,6 @@ tbody tr:hover { background: var(--surface-2); }
 .channel-foot { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .channel-foot span { display: inline-flex; align-items: center; gap: 5px; }
 .channel-foot i { width: 7px; height: 7px; border-radius: 50%; }
-
-.event-highlight { display: grid; gap: 4px; }
-.event-highlight .ic { display: grid; place-items: center; width: 32px; height: 32px; margin-bottom: 4px; border-radius: 9px; }
-.event-highlight small { color: var(--muted); font-size: 11px; font-weight: 650; }
-.event-highlight strong { font-size: 24px; font-weight: 750; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.event-highlight em { color: var(--muted-2); font-size: 10.5px; font-style: normal; }
 
 /* Rodapé padrão das tabelas analíticas: contagem à esquerda, "Ver mais (N)" /
    "Mostrar menos" à direita. Não é paginação de rede — o conjunto completo já

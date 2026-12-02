@@ -1,5 +1,5 @@
 import { monthLabel } from "./metrics";
-import type { AnalyticsAcquisitionItem, AnalyticsDailyMetric, AnalyticsEventItem, AnalyticsKpis, AnalyticsLandingPageItem } from "../types";
+import type { AnalyticsAcquisitionItem, AnalyticsDailyMetric, AnalyticsKpis } from "../types";
 
 // ---------------------------------------------------------------------------
 // Aba Site — agregação e leitura dos dados do GA4.
@@ -13,9 +13,6 @@ import type { AnalyticsAcquisitionItem, AnalyticsDailyMetric, AnalyticsEventItem
 // `generate_leads` é exibido como "Leads" e `lead_rate` como "Taxa de
 // conversão". O evento que alimenta esse número é o `form_submit` do GA4.
 // ---------------------------------------------------------------------------
-
-/** Nome do evento do GA4 que representa um Lead nesta versão do dashboard. */
-export const LEAD_EVENT = "form_submit";
 
 export interface SiteBucket {
   /** Chave estável de ordenação (data ISO, ou YYYY-MM no mensal). */
@@ -153,63 +150,4 @@ export function channelPerformance(items: AnalyticsAcquisitionItem[]): ChannelPe
       lead_share: totalLeads ? (entry.generate_leads * 100) / totalLeads : null,
     }))
     .sort((a, b) => b.sessions - a.sessions || a.channel.localeCompare(b.channel, "pt-BR"));
-}
-
-// ----------------------------------------------------------- landing pages
-
-/** Top N landing pages por sessões, para o bloco de barras horizontais. */
-export function topLandingPages(items: AnalyticsLandingPageItem[], limit = 5) {
-  const total = items.reduce((sum, item) => sum + item.sessions, 0);
-  return [...items]
-    .sort((a, b) => b.sessions - a.sessions || a.landing_page.localeCompare(b.landing_page, "pt-BR"))
-    .slice(0, limit)
-    .map((item) => ({ ...item, session_share: total ? (item.sessions * 100) / total : null }));
-}
-
-// ----------------------------------------------------------------- eventos
-
-const EVENT_LABELS: Record<string, string> = {
-  [LEAD_EVENT]: "Leads",
-  form_start: "Formulários iniciados",
-  click: "Cliques em links",
-  scroll: "Rolagens de página",
-  page_view: "Páginas visualizadas",
-  session_start: "Sessões iniciadas",
-  view_search_results: "Buscas no site",
-  file_download: "Downloads",
-  video_start: "Vídeos iniciados",
-};
-
-/** Ordem de preferência dos cards executivos: Lead primeiro, depois intenção. */
-const HIGHLIGHT_ORDER = [LEAD_EVENT, "form_start", "click", "scroll", "view_search_results", "file_download", "video_start"];
-
-export interface EventHighlight {
-  event_name: string;
-  label: string;
-  count: number;
-  daily_average: number;
-  share_of_total: number | null;
-  /** Verdadeiro só para o evento que a interface trata como Lead. */
-  isLead: boolean;
-}
-
-/**
- * Destaques executivos dos eventos do site. Só entra evento que existe de fato
- * nos dados do período — nada de card fixo com zero. `form_submit` aparece
- * como "Leads", sem o nome técnico: o nome cru continua disponível na tabela.
- */
-export function eventHighlights(items: AnalyticsEventItem[], limit = 4): EventHighlight[] {
-  const found = new Map(items.map((item) => [item.event_name, item]));
-  return HIGHLIGHT_ORDER
-    .map((name) => found.get(name))
-    .filter((item): item is AnalyticsEventItem => Boolean(item) && (item as AnalyticsEventItem).event_count > 0)
-    .slice(0, limit)
-    .map((item) => ({
-      event_name: item.event_name,
-      label: EVENT_LABELS[item.event_name] ?? item.event_name,
-      count: item.event_count,
-      daily_average: item.daily_average,
-      share_of_total: item.share_of_total,
-      isLead: item.event_name === LEAD_EVENT,
-    }));
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { historyDates, summarizeOrganic, summarizePaid, type PaidCampaignDay } from "./retaguarda";
+import { summarizeOrganic, summarizePaid, type PaidCampaignDay } from "./retaguarda";
 
 const campaign: PaidCampaignDay = {
   source: "google_ads",
@@ -46,8 +46,4 @@ describe("dados diários da Retaguarda", () => {
     expect(summarizeOrganic([]).total).toBeNull();
   });
 
-  it("inclui os dois limites e dias intermediários na mudança de mês", () => {
-    expect(historyDates({ start: "2026-10-30", end: "2026-11-01" })).toEqual(["2026-11-01", "2026-10-31", "2026-10-30"]);
-    expect(historyDates({ start: "2026-12-31", end: "2026-12-31" })).toEqual(["2026-12-31"]);
-  });
 });

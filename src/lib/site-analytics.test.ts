@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  LEAD_EVENT, channelPerformance, eventHighlights, siteDailySeries, siteMonthlySeries,
-  siteSeries, siteWeeklySeries, topLandingPages,
+  channelPerformance, siteDailySeries, siteMonthlySeries,
+  siteSeries, siteWeeklySeries,
 } from "./site-analytics";
-import type { AnalyticsAcquisitionItem, AnalyticsDailyMetric, AnalyticsEventItem, AnalyticsLandingPageItem } from "../types";
+import type { AnalyticsAcquisitionItem, AnalyticsDailyMetric } from "../types";
 
 const day = (date: string, sessions: number, engaged: number, leads: number): AnalyticsDailyMetric => ({
   date, sessions, engaged_sessions: engaged, active_users: sessions, new_users: Math.round(sessions * 0.8),
@@ -130,58 +130,5 @@ describe("performance por canal", () => {
 
   it("não quebra com lista vazia", () => {
     expect(channelPerformance([])).toEqual([]);
-  });
-});
-const landingPages: AnalyticsLandingPageItem[] = [
-  { landing_page: "/seja-um-franqueado", sessions: 3581, engaged_sessions: 1800, active_users: 3000, new_users: 2800, views: 5000, events: 9000, key_events: 40, primary_conversions: null, engagement_rate: (1800 * 100) / 3581, conversion_rate: null },
-  { landing_page: "/", sessions: 1468, engaged_sessions: 700, active_users: 1200, new_users: 1100, views: 2000, events: 4000, key_events: 10, primary_conversions: null, engagement_rate: (700 * 100) / 1468, conversion_rate: null },
-  { landing_page: "/links", sessions: 298, engaged_sessions: 100, active_users: 260, new_users: 240, views: 400, events: 900, key_events: 2, primary_conversions: null, engagement_rate: (100 * 100) / 298, conversion_rate: null },
-  { landing_page: "/contato", sessions: 120, engaged_sessions: 60, active_users: 110, new_users: 90, views: 200, events: 400, key_events: 1, primary_conversions: null, engagement_rate: 50, conversion_rate: null },
-  { landing_page: "/sobre", sessions: 90, engaged_sessions: 30, active_users: 80, new_users: 70, views: 150, events: 300, key_events: 0, primary_conversions: null, engagement_rate: 33.3, conversion_rate: null },
-  { landing_page: "/blog", sessions: 45, engaged_sessions: 20, active_users: 40, new_users: 35, views: 80, events: 160, key_events: 0, primary_conversions: null, engagement_rate: 44.4, conversion_rate: null },
-];
-
-describe("top landing pages", () => {
-  it("devolve as 5 maiores por sessões, com a fatia do período", () => {
-    const top = topLandingPages(landingPages);
-    expect(top).toHaveLength(5);
-    expect(top.map((p) => p.landing_page)).toEqual(["/seja-um-franqueado", "/", "/links", "/contato", "/sobre"]);
-    const total = landingPages.reduce((sum, p) => sum + p.sessions, 0);
-    expect(top[0].session_share).toBeCloseTo((3581 * 100) / total);
-  });
-
-  it("não inventa conversão por landing page quando o backend devolve null", () => {
-    for (const page of topLandingPages(landingPages)) {
-      expect(page.primary_conversions).toBeNull();
-      expect(page.conversion_rate).toBeNull();
-    }
-  });
-});
-
-const event = (event_name: string, event_count: number, key_events = 0): AnalyticsEventItem => ({
-  event_name, event_count, key_events, daily_average: event_count / 30, share_of_total: event_count / 100,
-});
-
-describe("eventos do site", () => {
-  const events = [event("page_view", 7934), event("scroll", 3000), event("click", 1200), event(LEAD_EVENT, 128, 128), event("form_start", 400), event("video_start", 0)];
-
-  it("trata form_submit como Lead, sem expor o nome técnico no destaque", () => {
-    const highlights = eventHighlights(events);
-    expect(highlights[0].event_name).toBe(LEAD_EVENT);
-    expect(highlights[0].label).toBe("Leads");
-    expect(highlights[0].isLead).toBe(true);
-    expect(highlights[0].count).toBe(128);
-    expect(highlights.filter((h) => h.isLead)).toHaveLength(1);
-  });
-
-  it("destaca no máximo 4 eventos, só os que existem nos dados", () => {
-    const highlights = eventHighlights(events);
-    expect(highlights).toHaveLength(4);
-    expect(highlights.map((h) => h.event_name)).toEqual([LEAD_EVENT, "form_start", "click", "scroll"]);
-    expect(highlights.some((h) => h.event_name === "video_start")).toBe(false);
-  });
-
-  it("não fabrica destaque quando não há eventos", () => {
-    expect(eventHighlights([])).toEqual([]);
   });
 });

@@ -3,16 +3,17 @@ import { Activity, AlertCircle, MousePointerClick, Percent, Target, UserPlus } f
 import { useMemo, useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnalyticsAcquisitionTable, AnalyticsEventsTable, AnalyticsLandingPagesTable } from "../components/AnalyticsTables";
-import { AnimatedNumber, ChartTip, Kpi, Panel, Segmented, Skeleton } from "../components/ui/primitives";
+import { ChartTip, Kpi, Panel, Segmented, Skeleton } from "../components/ui/primitives";
 import { getAllAnalyticsAcquisition, getAllAnalyticsEvents, getAllAnalyticsLandingPages, getSiteOverview } from "../lib/api";
 import { compact, integer, percent } from "../lib/format";
+import { ga4ChannelLabel } from "../lib/ga4-channel-label";
 import {
-  channelPerformance, eventHighlights, siteSeries, topLandingPages,
+  channelPerformance, siteSeries,
   type ChannelPerformance, type ChartMode,
 } from "../lib/site-analytics";
 import { comparisonPeriod } from "../lib/reporting-period";
 import { useChartColors } from "../lib/use-dashboard";
-import type { AnalyticsLandingPageItem, DateRange } from "../types";
+import type { DateRange } from "../types";
 
 // ---------------------------------------------------------------------------
 // Aba Site — leitura executiva do GA4, na ordem em que a pergunta aparece:
@@ -54,7 +55,6 @@ export function SiteView({ range, previousRange = comparisonPeriod(range).previo
   const dailySpark = useMemo(() => siteSeries(daily, "daily"), [daily]);
   const channels = useMemo(() => channelPerformance(acquisition.data?.items ?? []), [acquisition.data]);
   const pages = useMemo(() => landingPages.data?.items ?? [], [landingPages.data]);
-  const highlights = useMemo(() => eventHighlights(events.data?.items ?? []), [events.data]);
 
   const chartData = series.map((bucket) => ({
     label: bucket.label,
@@ -164,50 +164,24 @@ export function SiteView({ range, previousRange = comparisonPeriod(range).previo
 
       <div className="section-title"><div><h2>Landing pages</h2><p>As páginas pelas quais os usuários iniciaram a visita ao site.</p></div></div>
       {landingPages.isLoading ? (
-        <div className="grid grid-wide"><Skeleton height={260} /><Skeleton height={260} /></div>
+        <Skeleton height={260} />
       ) : landingPages.isLoadingError ? (
         <div className="inline-error"><AlertCircle size={17} />Não foi possível carregar as landing pages: {(landingPages.error as Error)?.message ?? "erro desconhecido"}.</div>
       ) : (
         <>
-          <Panel title="Top landing pages" description="As 5 páginas de entrada com mais sessões no período" noTilt>
-            <TopLandingPages items={pages} color={colors.sky} />
-          </Panel>
-          <div style={{ marginTop: 14 }}>
-            <AnalyticsLandingPagesTable items={pages} resetToken={resetToken} />
-          </div>
+          <AnalyticsLandingPagesTable items={pages} resetToken={resetToken} />
           {landingPages.data!.truncated && <p className="manual-foot">A leitura das landing pages atingiu o limite de segurança e pode estar incompleta. Reduza o período para ver todas as páginas.</p>}
         </>
       )}
 
       <div className="section-title"><div><h2>Eventos do site</h2><p>O que os usuários fizeram dentro das páginas.</p></div></div>
       {events.isLoading ? (
-        <>
-          <div className="grid grid-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} height={108} />)}</div>
-          <div style={{ marginTop: 14 }}><Skeleton height={280} /></div>
-        </>
+        <Skeleton height={280} />
       ) : events.isLoadingError ? (
         <div className="inline-error"><AlertCircle size={17} />Não foi possível carregar os eventos: {(events.error as Error)?.message ?? "erro desconhecido"}.</div>
       ) : (
         <>
-          {highlights.length > 0 && (
-            <div className="grid grid-4" data-testid="site-event-highlights">
-              {highlights.map((highlight) => (
-                <Panel key={highlight.event_name} className="tight" noTilt>
-                  <div className="event-highlight">
-                    <span className="ic" style={{ color: highlight.isLead ? colors.red : colors.sky, background: `color-mix(in srgb, ${highlight.isLead ? colors.red : colors.sky} 15%, transparent)` }}>
-                      {highlight.isLead ? <Target size={16} /> : <Activity size={16} />}
-                    </span>
-                    <small>{highlight.label}</small>
-                    <strong><AnimatedNumber value={highlight.count} format={integer} /></strong>
-                    <em>{compact(highlight.daily_average)} por dia{highlight.share_of_total != null ? ` · ${percent(highlight.share_of_total)} dos eventos` : ""}</em>
-                  </div>
-                </Panel>
-              ))}
-            </div>
-          )}
-          <div style={{ marginTop: highlights.length > 0 ? 14 : 0 }}>
-            <AnalyticsEventsTable items={events.data!.items} resetToken={resetToken} />
-          </div>
+          <AnalyticsEventsTable items={events.data!.items} resetToken={resetToken} />
           {events.data!.truncated && <p className="manual-foot">A leitura dos eventos atingiu o limite de segurança e pode estar incompleta. Reduza o período para ver todos os eventos.</p>}
         </>
       )}
@@ -221,7 +195,7 @@ function ChannelRow({ channel, max, color, leadColor }: { channel: ChannelPerfor
   return (
     <div className="channel-row">
       <div className="channel-top">
-        <strong>{channel.channel}</strong>
+        <strong>{ga4ChannelLabel(channel.channel)}</strong>
         <b>{integer(channel.sessions)} <span>sessões</span></b>
       </div>
       <div className="channel-track"><span style={{ width: `${width}%`, background: color }} /></div>
@@ -233,27 +207,3 @@ function ChannelRow({ channel, max, color, leadColor }: { channel: ChannelPerfor
     </div>
   );
 }
-
-function TopLandingPages({ items, color }: { items: AnalyticsLandingPageItem[]; color: string }) {
-  const top = useMemo(() => topLandingPages(items, 5), [items]);
-  if (!top.length) return <div className="empty-state">Nenhuma landing page com sessões neste período.</div>;
-  const max = top[0].sessions || 1;
-  return (
-    <div className="channel-list" data-testid="site-top-landing-pages">
-      {top.map((page) => (
-        <div className="channel-row" key={page.landing_page}>
-          <div className="channel-top">
-            <strong title={page.landing_page}>{page.landing_page}</strong>
-            <b>{integer(page.sessions)} <span>sessões</span></b>
-          </div>
-          <div className="channel-track"><span style={{ width: `${Math.max(2, (page.sessions / max) * 100)}%`, background: color }} /></div>
-          <div className="channel-foot">
-            <span><i style={{ background: color }} />{percent(page.engagement_rate)} engajamento</span>
-            <span>{percent(page.session_share)} das sessões</span>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-

@@ -28,6 +28,28 @@ async function serveAudit(context: BrowserContext, baseURL: string | undefined) 
   return { audit, reads };
 }
 
+test("Vendas mantém seleção comercial e layout responsivo", async ({ page, context, baseURL }, info) => {
+  const { audit } = await serveAudit(context, baseURL);
+  await page.goto(`${url}?view=crm`);
+  await expect(page.locator(".grid-6 .kpi")).toHaveCount(6);
+  await expect(kpi(page, "Ticket médio")).toHaveText("—");
+  await expect(page.getByRole("heading", { name: "Pipeline por etapa · Expansão" })).toBeVisible();
+  await expect(page.getByText("Leads de mídia mês a mês")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Places" }).click();
+  await page.getByLabel("Frente comercial").selectOption("company");
+  await expect(page.getByText("Etapas comerciais desta frente aguardam configuração.").first()).toBeVisible();
+  await expect(kpi(page, "Oportunidades abertas")).toHaveText("—");
+  for (const theme of ["dark", "light"]) {
+    if (theme === "light") await page.getByRole("button", { name: "Alternar tema" }).click();
+    for (const [width, height] of [[1440, 1000], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: info.outputPath(`vendas-${theme}-${width}.png`), fullPage: true, animations: "disabled" });
+    }
+  }
+  expect(audit.writes).toEqual([]);
+});
+
 
 test("padroniza as frentes comerciais e respeita os filtros de plataforma", async ({ page, context, baseURL }, info) => {
   const { audit } = await serveAudit(context, baseURL);

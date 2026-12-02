@@ -184,7 +184,7 @@ async function prepare(page: Page, options: {
   return { reads, audit, financialWrites, financialCalls, balanceRequests };
 }
 
-const history = (page: Page) => page.getByRole("table", { name: "Acompanhamento diário de marketing" });
+const sourcePanel = (page: Page, index: number) => page.locator(".panel-stack > .panel").nth(index);
 
 test("resumo compacto e popover por clique e teclado, sem repetir dados", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -233,19 +233,17 @@ test("link direto e menu, agregação, dias ausentes e filtro global", async ({ 
   const menuItem = page.getByRole("navigation", { name: "Navegação principal" }).getByRole("button", { name: "Retaguarda" });
   await expect(menuItem).toHaveAttribute("aria-current", "page");
 
-  await expect(history(page).getByRole("row").filter({ hasText: "16/11/2026" }).getByRole("cell"))
-    .toHaveText(["1.250", "4", "0,625006", "250", "0", "2", "40"]);
-  await expect(history(page).getByRole("row").filter({ hasText: "15/11/2026" }).getByRole("cell"))
-    .toHaveText(Array(7).fill("—"));
-  await expect(history(page).locator("tfoot td")).toHaveText(["1.270", "5", "0,875006", "250", "0", "2", "44"]);
+  await expect(page.getByRole("heading", { name: "Acompanhamento diário", exact: true })).toHaveCount(0);
+  await expect(sourcePanel(page, 0)).toContainText("1.270");
+  await expect(sourcePanel(page, 0)).toContainText("0,875006");
+  await expect(sourcePanel(page, 1)).toContainText("250");
+  await expect(sourcePanel(page, 2)).toContainText("44");
   await expect(page.getByText("Busca orgânica · Redes sociais orgânicas · Vídeo orgânico")).toBeVisible();
-  await page.getByRole("button", { name: /Ver mais/ }).click();
-  await expect(history(page).locator("tbody tr")).toHaveCount(30);
 
   await changePeriod(page, previousDay, previousDay);
-  await expect(history(page).locator("tbody tr")).toHaveCount(1);
-  await expect(history(page).locator("tbody th")).toHaveText("14/11/2026");
-  await expect(history(page).locator("tfoot td")).toHaveText(["20", "1", "0,25", "—", "—", "—", "4"]);
+  await expect(sourcePanel(page, 0)).toContainText("0,25");
+  await expect(sourcePanel(page, 2)).toContainText("4");
+  await expect(sourcePanel(page, 1)).toContainText("Nenhum registro desta fonte no período.");
   expect(reads.filter((read) => read.from === previousDay && read.to === previousDay).map((read) => read.source))
     .toEqual(expect.arrayContaining(["google_ads", "meta_ads", null]));
   expect(audit.writes).toEqual([]);
@@ -258,21 +256,22 @@ test("mantém as fontes saudáveis visíveis durante carregamento e falha do Met
   try {
     await page.goto(dashboard);
     await expect(page.getByRole("status", { name: "Carregando dados de Meta Ads" })).toBeVisible();
-    await expect(history(page).locator("tfoot td")).toHaveText(["1.270", "5", "0,875006", "—", "—", "—", "44"]);
+    await expect(sourcePanel(page, 0)).toContainText("0,875006");
+    await expect(sourcePanel(page, 2)).toContainText("44");
   } finally {
     releaseMeta();
   }
   await expect(page.getByRole("alert")).toContainText("Não foi possível carregar os dados de Meta Ads");
-  await expect(history(page).locator("tfoot td")).toHaveText(["1.270", "5", "0,875006", "—", "—", "—", "44"]);
+  await expect(sourcePanel(page, 0)).toContainText("0,875006");
+  await expect(sourcePanel(page, 2)).toContainText("44");
 });
 
 test("mostra o estado vazio com o financeiro indisponível", async ({ page }) => {
   await prepare(page, { empty: true });
   await page.goto(dashboard);
-  await expect(page.getByText("Nenhum dado de mídia paga ou aquisição orgânica neste período.")).toBeVisible();
   await expect(page.getByText("Nenhum registro desta fonte no período.")).toHaveCount(3);
   await expect(page.getByText("Saldo não informado", { exact: true })).toHaveCount(2);
-  await expect(history(page)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Acompanhamento diário", exact: true })).toHaveCount(0);
 });
 
 test("editor registra zero e corrige pela folha vigente sem exibir versões anteriores", async ({ page }) => {
@@ -398,7 +397,7 @@ test("o carregamento financeiro preserva a leitura de mídia", async ({ page }) 
   try {
     await page.goto(`${dashboard}&share=1`);
     await expect(finances(page).getByText("Carregando saldos", { exact: true })).toHaveCount(2);
-    await expect(history(page).locator("tfoot td").last()).toHaveText("44");
+    await expect(sourcePanel(page, 2)).toContainText("44");
   } finally {
     release();
   }
@@ -523,13 +522,12 @@ test.describe('detalhes financeiros por toque', () => {
 });
 
 for (const [width, height, theme] of [[1440, 1000, "dark"], [1440, 1000, "light"], [820, 1000, "dark"], [820, 1000, "light"], [390, 844, "dark"], [390, 844, "light"]] as const) {
-  test(`tabela e navegação em ${width}px no tema ${theme}`, async ({ page }, info) => {
+  test(`indicadores e navegação em ${width}px no tema ${theme}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     await prepare(page, { theme, finance: true, seedFinance: true, spendMode: "complete" });
     await page.goto(dashboard);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    await expect(history(page)).toBeVisible();
-    await expect(history(page).locator("tfoot td").last()).toHaveText("44");
+    await expect(sourcePanel(page, 2)).toContainText("44");
     await expect(finances(page).getByText('Conta Meta', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/Autonomia estimada:/)).toBeVisible();
     const financialKpis = finances(page).locator('.finance-card-kpis').first().locator('.kpi');
@@ -539,9 +537,6 @@ for (const [width, height, theme] of [[1440, 1000, "dark"], [1440, 1000, "light"
     else expect(secondKpi.y).toBeGreaterThan(firstKpi.y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if (width < 900) {
-      const viewport = page.getByRole("region", { name: "Colunas do acompanhamento diário" });
-      await expect(viewport).toBeVisible();
-      expect(await viewport.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
       const menu = page.getByRole("button", { name: "Abrir navegação" });
       if (await menu.isVisible()) {
         await menu.click();
@@ -549,8 +544,6 @@ for (const [width, height, theme] of [[1440, 1000, "dark"], [1440, 1000, "light"
         await page.getByRole("button", { name: "Retaguarda" }).click();
         await expect(page).toHaveURL(/view=retaguarda/);
       }
-      await page.getByRole("link", { name: "Ver acompanhamento diário" }).click();
-      await expect(page.getByRole("heading", { name: "Acompanhamento diário", exact: true })).toBeInViewport();
     }
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: info.outputPath(`retaguarda-${width}-${theme}.png`), fullPage: true });

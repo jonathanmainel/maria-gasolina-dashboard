@@ -1,14 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Activity, AlertCircle, Eye, MousePointerClick, Target } from "lucide-react";
-import { format, parseISO } from "date-fns";
-import { useMemo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useAuth } from "../auth";
-import { ExpandableTableFooter, useExpandableRows } from "../components/ui/expandable-table";
 import { Kpi, Panel, Skeleton } from "../components/ui/primitives";
-import { TableViewport } from "../components/ui/table-viewport";
 import { CLIENT_SLUG, getRetaguardaOrganic, getRetaguardaPaid, isDemoMode } from "../lib/api";
 import { integer } from "../lib/format";
-import { historyDates, type PaidMetrics } from "../lib/retaguarda";
+import type { PaidMetrics } from "../lib/retaguarda";
 import type { DateRange } from "../types";
 import { RetaguardaFinance } from "./RetaguardaFinance";
 
@@ -26,11 +23,6 @@ export function RetaguardaView({ range, readOnly = false }: { range: DateRange; 
   const googleData = google.isSuccess ? google.data : undefined;
   const metaData = meta.isSuccess ? meta.data : undefined;
   const organicData = organic.isSuccess ? organic.data : undefined;
-  const hasHistory = Boolean(googleData?.days.size || metaData?.days.size || organicData?.days.size);
-  const pending = google.isPending || meta.isPending || organic.isPending;
-  const failed = google.isError || meta.isError || organic.isError;
-  const dates = useMemo(() => hasHistory ? historyDates(range) : [], [hasHistory, range]);
-  const rows = useExpandableRows(dates, `${range.start}|${range.end}`, 7);
 
   return (
     <div className="view-enter retaguarda-view">
@@ -38,9 +30,8 @@ export function RetaguardaView({ range, readOnly = false }: { range: DateRange; 
         <div>
           <span className="eyebrow"><i style={{ background: "var(--gold)" }} />Marketing</span>
           <h1>Retaguarda</h1>
-          <p>Acompanhamento diário de mídia paga e tráfego orgânico.</p>
+          <p>Resultados de mídia paga e tráfego orgânico no período.</p>
         </div>
-        <a className="secondary-button" href="#acompanhamento-diario">Ver acompanhamento diário</a>
       </div>
 
       <RetaguardaFinance range={range} readOnly={readOnly} />
@@ -58,60 +49,6 @@ export function RetaguardaView({ range, readOnly = false }: { range: DateRange; 
         </SourcePanel>
       </div>
 
-      <div className="section-title" id="acompanhamento-diario">
-        <div>
-          <h2>Acompanhamento diário</h2>
-          <p>O traço (—) indica dado indisponível. Os totais somam os valores disponíveis no período.</p>
-        </div>
-      </div>
-      {hasHistory ? (
-        <div className="table-wrap retaguarda-history">
-          <TableViewport label="Colunas do acompanhamento diário">
-            <table aria-label="Acompanhamento diário de marketing">
-              <colgroup span={1} />
-              <colgroup span={3} />
-              <colgroup span={3} />
-              <colgroup span={1} />
-              <thead>
-                <tr>
-                  <th rowSpan={2} scope="col">Data</th>
-                  <th colSpan={3} scope="colgroup">Google Ads</th>
-                  <th colSpan={3} scope="colgroup">Meta Ads</th>
-                  <th scope="colgroup">GA4</th>
-                </tr>
-                <tr>
-                  <th scope="col">Impressões</th><th scope="col">Cliques</th><th scope="col">Conversões</th>
-                  <th scope="col">Impressões</th><th scope="col">Cliques</th><th scope="col">Leads</th>
-                  <th scope="col">Sessões orgânicas</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.visibleRows.map((day) => (
-                  <tr key={day}>
-                    <th scope="row"><time dateTime={day}>{format(parseISO(day), "dd/MM/yyyy")}</time></th>
-                    <PaidCells metrics={googleData?.days.get(day)} conversionFormat={googleConversions} />
-                    <PaidCells metrics={metaData?.days.get(day)} conversionFormat={integer} />
-                    <td>{integer(organicData?.days.get(day))}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th scope="row">Total do período</th>
-                  <PaidCells metrics={googleData?.total} conversionFormat={googleConversions} />
-                  <PaidCells metrics={metaData?.total} conversionFormat={integer} />
-                  <td>{integer(organicData?.total)}</td>
-                </tr>
-              </tfoot>
-            </table>
-          </TableViewport>
-          <ExpandableTableFooter rows={rows} summary="dias no período" />
-        </div>
-      ) : pending ? (
-        <div role="status" aria-label="Carregando acompanhamento diário"><Skeleton height={200} /></div>
-      ) : (
-        <div className="empty-state">{failed ? "Histórico diário indisponível. Consulte o estado das fontes acima." : "Nenhum dado de mídia paga ou aquisição orgânica neste período."}</div>
-      )}
     </div>
   );
 }
@@ -143,15 +80,5 @@ function PaidCards({ metrics, platform }: { metrics: PaidMetrics | undefined; pl
       <Kpi label="Cliques" value={metrics?.clicks ?? null} format={integer} accent={accent} icon={<MousePointerClick size={16} />} hideDelta />
       <Kpi label={google ? "Conversões" : "Leads"} value={metrics?.conversions ?? null} format={google ? googleConversions : integer} accent={accent} icon={<Target size={16} />} hideDelta />
     </div>
-  );
-}
-
-function PaidCells({ metrics, conversionFormat }: { metrics: PaidMetrics | undefined; conversionFormat: (value: number | null) => string }) {
-  return (
-    <>
-      <td>{integer(metrics?.impressions)}</td>
-      <td>{integer(metrics?.clicks)}</td>
-      <td>{conversionFormat(metrics?.conversions ?? null)}</td>
-    </>
   );
 }
