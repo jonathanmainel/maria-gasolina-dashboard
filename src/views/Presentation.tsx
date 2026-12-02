@@ -184,10 +184,10 @@ function OrganicSlide({ data, postsOnly }: { data: DashboardData; postsOnly: boo
         <Kpi label="Engajamento" value={ig.current.engagement_rate} previous={previous?.engagement_rate} format={percent} accent="gold" />
         <Kpi label="Alcance" value={ig.current.reach} previous={previous?.reach} format={compact} accent="navy" />
         <Kpi label="Comentários" value={ig.current.comments} previous={previous?.comments} format={integer} accent="sky" />
-        <Kpi label="DMs" value={ig.current.dms} previous={previous?.dms} format={integer} accent="green" />
+        <Kpi label="Mensagens" value={ig.current.dms} previous={previous?.dms} format={integer} accent="green" />
       </div>
       <div style={{ display: "grid", minHeight: 0 }}>
-        <section className="panel"><div className="panel-head"><div><h3>Conteúdos postados no mês</h3><p>Quantidade por formato</p></div></div>
+        <section className="panel"><div className="panel-head"><div><h3>Conteúdos publicados</h3><p>Quantidades informadas manualmente por formato.</p></div></div>
           <div className="content-type-list">
             <ContentTypeRow icon={<Images size={16} />} label="Feed" value={data.delivery.posts_published} color="var(--violet)" />
             <ContentTypeRow icon={<Clapperboard size={16} />} label="Stories" value={data.delivery.stories_published} color="var(--gold)" />

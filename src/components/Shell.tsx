@@ -30,7 +30,7 @@ interface Props extends PropsWithChildren {
 
 const viewTitles: Record<Exclude<AppView, CommercialFront>, { eyebrow: string; title: string }> = {
   executive: { eyebrow: "Visão executiva", title: "Resultado consolidado" },
-  organic: { eyebrow: "Frente 3 · Orgânico", title: "Instagram e Facebook" },
+  organic: { eyebrow: "Orgânico", title: "Instagram e Facebook" },
   site: { eyebrow: "Site · Google Analytics 4", title: "Comportamento dos usuários no site" },
   retaguarda: { eyebrow: "Marketing", title: "Retaguarda" },
   crm: { eyebrow: "CRM Elo · Vendas", title: "Funil comercial e receita" },

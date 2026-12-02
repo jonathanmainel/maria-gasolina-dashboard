@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { OrganicDaily, OrganicPost } from "../types";
 import type { DashboardData } from "../lib/use-dashboard";
 import { OrganicView, type OrganicScope } from "./Organic";
+import { PeriodComparisonProvider } from "../components/ui/period-comparison";
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -87,9 +88,24 @@ describe("Orgânico: Instagram e Facebook", () => {
     for (const scope of ["Instagram", "Facebook", "Visão Geral"]) {
       fireEvent.click(screen.getByRole("tab", { name: scope }));
       expect(screen.getAllByText("Seguidores").length).toBeGreaterThan(0);
-      expect(screen.getByText("Conteúdos postados no mês")).not.toBeNull();
+      expect(screen.getByText("Conteúdos publicados")).not.toBeNull();
       expect(screen.queryByTestId("ga4-acquisition-table")).toBeNull();
       expect(screen.queryByText(/Google Analytics 4/)).toBeNull();
     }
+  });
+
+  it("organiza nove indicadores e respeita o controle e as datas de comparação", () => {
+    const current = { ...data, organicPrevRows: [row("instagram", 4), row("facebook", 6)] };
+    const tree = (enabled: boolean) => <PeriodComparisonProvider enabled={enabled} range={{ start: "2026-12-01", end: "2026-12-15" }} previous={{ start: "2026-11-01", end: "2026-11-15" }}><OrganicView data={current} scope="overview" onScopeChange={() => {}} /></PeriodComparisonProvider>;
+    const { container, rerender } = render(tree(true));
+    const groups = container.querySelectorAll(".grid-5, .grid-4");
+    expect([...groups[0].querySelectorAll(".kpi-top p")].map(item => item.textContent)).toEqual(["Seguidores", "Novos seguidores", "Taxa de engajamento", "Curtidas", "Comentários"]);
+    expect([...groups[1].querySelectorAll(".kpi-top p")].map(item => item.textContent)).toEqual(["Alcance", "Compartilhamentos", "Salvamentos", "Mensagens"]);
+    expect(container.querySelectorAll(".period-comparison-reference")).toHaveLength(9);
+    expect(container.querySelector(".period-comparison-reference")?.textContent).toContain("de 01/11 a 15/11");
+    expect(screen.getByText("Quantidades informadas manualmente por formato.")).toBeTruthy();
+    rerender(tree(false));
+    expect(container.querySelectorAll(".period-comparison-reference, .delta")).toHaveLength(0);
+    expect(container.querySelectorAll(".kpi")).toHaveLength(9);
   });
 });

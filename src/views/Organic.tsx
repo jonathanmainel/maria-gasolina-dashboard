@@ -1,4 +1,4 @@
-import { Bookmark, Clapperboard, Film, GalleryHorizontalEnd, Images, Info, Eye, Heart, MessageCircle, MessagesSquare, Send, TrendingUp, UserPlus, Users, Zap } from "lucide-react";
+import { Bookmark, Clapperboard, Film, GalleryHorizontalEnd, Images, Info, Eye, Heart, MessageCircle, MessagesSquare, Send, UserPlus, Users, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnimatedNumber, BarList, ChartTip, Kpi, Panel, Segmented, useTilt } from "../components/ui/primitives";
@@ -37,7 +37,7 @@ export function OrganicView({ data, scope, onScopeChange }: { data: DashboardDat
     { name: "Comentários", value: cur.comments, color: colors.gold },
     { name: "Compartilhamentos", value: cur.shares, color: colors.sky },
     { name: "Salvamentos", value: cur.saves, color: colors.violet },
-    { name: "Mensagens diretas", value: cur.dms, color: colors.green },
+    { name: "Mensagens", value: cur.dms, color: colors.green },
   ];
   const formatMix = (["reel", "carousel", "image"] as const).map((f) => {
     const list = posts.filter((p) => p.format === f);
@@ -70,10 +70,9 @@ export function OrganicView({ data, scope, onScopeChange }: { data: DashboardDat
         </div>
       )}
 
-      <div className="grid grid-6">
+      <div className="grid grid-5">
         <Kpi label="Seguidores" value={cur.followers} previous={prev?.followers} format={integer} accent="violet" icon={<Users size={16} />} spark={series.map((d) => d.followers)} />
         <Kpi label="Novos seguidores" value={cur.new_followers} previous={prev?.new_followers} format={integer} accent="violet" icon={<UserPlus size={16} />} spark={series.map((d) => d.new_followers)} />
-        <Kpi label="Crescimento no período" value={cur.growth_rate} previous={prev?.growth_rate} format={percent} accent="green" icon={<TrendingUp size={16} />} />
         <Kpi label="Taxa de engajamento" value={cur.engagement_rate} previous={prev?.engagement_rate} format={percent} accent="gold" icon={<Heart size={16} />} />
         <Kpi label="Curtidas" value={cur.likes} previous={prev?.likes} format={compact} accent="red" icon={<Heart size={16} />} />
         <Kpi label="Comentários" value={cur.comments} previous={prev?.comments} format={integer} accent="sky" icon={<MessageCircle size={16} />} />
@@ -82,11 +81,11 @@ export function OrganicView({ data, scope, onScopeChange }: { data: DashboardDat
         <Kpi label="Alcance" value={cur.reach} previous={prev?.reach} format={compact} accent="navy" icon={<Eye size={16} />} spark={series.map((d) => d.reach)} />
         <Kpi label="Compartilhamentos" value={cur.shares} previous={prev?.shares} format={integer} accent="navy" icon={<Send size={16} />} />
         <Kpi label="Salvamentos" value={cur.saves} previous={prev?.saves} format={integer} accent="navy" icon={<Bookmark size={16} />} />
-        <Kpi label="Mensagens diretas (DM)" value={cur.dms} previous={prev?.dms} format={integer} accent="green" icon={<MessagesSquare size={16} />} />
+        <Kpi label="Mensagens" value={cur.dms} previous={prev?.dms} format={integer} accent="green" icon={<MessagesSquare size={16} />} />
       </div>
 
       <div className="grid grid-hero" style={{ marginTop: 14 }}>
-        <Panel title="Curva de crescimento" description="A linha sobe conforme os dias passam: a dimensão temporal do orgânico" actions={<Segmented value={metric} onChange={setMetric} options={[{ id: "followers", label: "Seguidores" }, { id: "reach", label: "Alcance" }, { id: "interactions", label: "Interações" }]} />}>
+        <Panel title="Evolução dos indicadores" description="Evolução de seguidores, alcance e interações ao longo do período selecionado." actions={<Segmented value={metric} onChange={setMetric} options={[{ id: "followers", label: "Seguidores" }, { id: "reach", label: "Alcance" }, { id: "interactions", label: "Interações" }]} />}>
           <div className="chart-box h-320">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData} margin={{ top: 12, right: 8, left: 0, bottom: 0 }}>
@@ -100,7 +99,7 @@ export function OrganicView({ data, scope, onScopeChange }: { data: DashboardDat
             </ResponsiveContainer>
           </div>
         </Panel>
-        <Panel title="Conteúdos postados no mês" description="Quantidade de conteúdos publicados no período selecionado">
+        <Panel title="Conteúdos publicados" description="Quantidades informadas manualmente por formato.">
           <div className="content-type-list">
             <ContentTypeRow icon={<Images size={16} />} label="Feed" value={data.delivery?.posts_published ?? null} color={colors.violet} />
             <ContentTypeRow icon={<Clapperboard size={16} />} label="Stories" value={data.delivery?.stories_published ?? null} color={colors.gold} />
