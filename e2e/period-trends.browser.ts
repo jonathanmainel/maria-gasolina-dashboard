@@ -144,7 +144,8 @@ test("tendências conciliam Places e Expansão sem navegação nos dois temas", 
           }).map(item => item.textContent);
       }));
       expect(overflow, `Conteúdo fora dos cards em ${width}px, tema ${theme}`).toEqual([]);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+        { message: `Largura após redimensionamento em ${width}px, tema ${theme}` }).toBeLessThanOrEqual(1);
       await trends.screenshot({
         path: info.outputPath(`tendencias-${theme}-${width}.png`),
         animations: "disabled",
