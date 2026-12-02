@@ -36,6 +36,7 @@ export function CrmView({ data, readOnly, range, preview, onPreviewChange, selec
   const name = front === "franchise" ? "Expansão" : meta.short;
   const access = data.commercial?.access;
   const editable = !readOnly && !showingExamples && !data.commercial?.isLoading && !data.commercial?.isError && !!access?.canEdit;
+  useEffect(() => { if (!editable) setEditor(null); if (!editable || !access?.canManage) { setConfirmDelete(false); setDeleteError(""); } }, [editable, access?.canManage]);
   const snapshot = data.commercial?.entries[front]?.snapshot ?? null;
   const result = data.commercial?.entries[front]?.result ?? null;
   const example = showingExamples || isDemoMode || crm.snapshot_origin === "example";

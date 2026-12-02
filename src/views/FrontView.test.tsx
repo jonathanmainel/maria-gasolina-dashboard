@@ -58,7 +58,7 @@ describe("frentes sem fonte associada", () => {
     expect(screen.getByText("Dados ainda não disponíveis para esta frente.")).toBeTruthy();
     expect(screen.queryByText(/Campanha existente/)).toBeNull();
     expect(screen.getByText(/Funil comercial/)).toBeTruthy();
-    expect(screen.getByText("Aguardando preenchimento manual.")).toBeTruthy();
+    expect(screen.getByText("Etapas comerciais desta frente aguardam configuração.")).toBeTruthy();
     expect(document.querySelectorAll(".funnel3d-row")).toHaveLength(0);
   });
 
