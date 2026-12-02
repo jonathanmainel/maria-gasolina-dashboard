@@ -45,7 +45,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 const view = () => render(
-  <ExecutiveView data={data} range={{ start: "2026-09-01", end: "2026-09-23" }} today="2026-09-24" onNavigate={() => undefined} />,
+  <ExecutiveView data={data} range={{ start: "2026-09-01", end: "2026-09-23" }} today="2026-09-24" />,
   { wrapper },
 );
 

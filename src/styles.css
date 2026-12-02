@@ -342,6 +342,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 
 /* ---------------------------------------------------------- front cards */
 .front-card { position: relative; overflow: hidden; padding: 22px 24px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); cursor: pointer; transition: transform .35s cubic-bezier(.2,.7,.2,1), border-color .25s, box-shadow .35s; }
+.period-trends .front-card { cursor: default; }
 .front-card:hover { transform: perspective(1000px) translateY(-4px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); border-color: var(--line-2); box-shadow: var(--shadow); }
 .front-card::after { content: ""; position: absolute; width: 260px; height: 260px; right: -120px; bottom: -150px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--fc) 30%, transparent), transparent 65%); pointer-events: none; }
 .front-card.franchise { --fc: var(--red); }

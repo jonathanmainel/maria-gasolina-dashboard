@@ -29,7 +29,7 @@ const campaigns = dates.flatMap((date, index) => {
   ];
 }).concat(campaign("google_ads", "expansion", "[FRANQ] Pesquisa", "2026-11-03", 5000, 500));
 
-test("tendências conciliam Places e Expansão e preservam o layout e atalhos nos dois temas", async ({ page, context, baseURL }, info) => {
+test("tendências conciliam Places e Expansão sem navegação nos dois temas", async ({ page, context, baseURL }, info) => {
   const audit = await install(context, { appOrigin: baseURL, role: "viewer" });
   await context.route(apiOrigin + "/rest/v1/dashboard_{campaign,ad}_daily?*", route => {
     const request = route.request();
@@ -47,8 +47,8 @@ test("tendências conciliam Places e Expansão e preservam o layout e atalhos no
   const trends = page.getByRole("region", { name: "Tendências no período" });
   const kpi = (label: string) => trends.locator("article.kpi").filter({ has: page.getByText(label, { exact: true }).and(page.locator(".kpi-top p")) });
   const spend = kpi("Investimento");
-  const places = trends.getByRole("link", { name: "Places", exact: true });
-  const expansion = trends.getByRole("link", { name: "Expansão", exact: true });
+  const places = trends.getByRole("article", { name: "Places", exact: true });
+  const expansion = trends.getByRole("article", { name: "Expansão", exact: true });
   const picker = page.getByRole("dialog", { name: "Escolher período" });
   const pacing = page.getByRole("heading", { name: "Ritmo do mês contra as metas" });
 
@@ -154,14 +154,15 @@ test("tendências conciliam Places e Expansão e preservam o layout e atalhos no
     }
   }
 
-  await places.press("Enter");
-  const placesSummary = page.getByText("Campanhas de Places", { exact: true }).locator("xpath=ancestor::summary");
-  const placesDetails = placesSummary.locator("xpath=parent::details");
-  await expect(placesDetails).toHaveJSProperty("open", true);
-  await expect(placesSummary).toBeFocused();
-  await expansion.press("Enter");
-  await expect(page).toHaveURL(/view=franchise/);
-  await page.goto(url);
+  await expect(page.getByText("Campanhas de Places", { exact: true })).toHaveCount(0);
+  await expect(trends.getByRole("link")).toHaveCount(0);
+  await expect(trends.locator(".front-card-head svg")).toHaveCount(0);
+  await expect(places).toHaveCSS("cursor", "default");
+  await expect(expansion).toHaveCSS("cursor", "default");
+  const beforeClick = page.url();
+  await places.click();
+  await expansion.click();
+  await expect(page).toHaveURL(beforeClick);
   await page.getByRole("button", { name: "Abrir navegação" }).click();
   await page.getByRole("button", { name: "Orgânico", exact: true }).click();
   await expect(page).toHaveURL(/view=organic/);

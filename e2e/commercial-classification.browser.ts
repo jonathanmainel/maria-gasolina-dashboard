@@ -149,26 +149,26 @@ test("usa as mesmas parcelas classificadas nos cards, campanhas, conjuntos e cri
   expect(audit.writes).toEqual([]);
 });
 
-test("consolida Places uma vez e mantém a comparação ao editar o período", async ({ page, context, baseURL }) => {
+test("mantém campanhas comerciais e comparação ao editar o período", async ({ page, context, baseURL }) => {
   const { reads } = await serveAudit(context, baseURL);
   await page.clock.setFixedTime(new Date("2026-11-30T18:00:00Z"));
   await page.goto(url);
   await expect(page.getByText("Dados insuficientes para calcular tendências no período selecionado.")).toBeVisible();
-  await page.getByText("Campanhas de Places", { exact: true }).click();
+  await expect(page.getByText("Campanhas de Places", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".period-trends .front-card")).toHaveCount(0);
+  await page.goto(`${url}?view=hospital`);
   const campaign = page.getByRole("row").filter({ hasText: currentCampaignName });
   await expect(campaign).toHaveCount(1);
-  await expect(campaign).toContainText(currency(1264.83));
-  await expect(campaign).toContainText("394");
+  await expect(campaign).toContainText(currency(610.62));
+  await expect(campaign).toContainText("202");
   await expect(page.getByText("Conciliação da classificação")).toHaveCount(0);
 
   await page.getByRole("button", { name: /Período/ }).click();
   const picker = page.getByRole("dialog", { name: "Escolher período" });
   await picker.getByLabel("De", { exact: true }).fill("2026-11-12");
   await picker.getByRole("button", { name: "Aplicar período" }).click();
-  const section = page.getByText("Campanhas de Places", { exact: true }).locator("xpath=ancestor::details");
-  if (!(await section.evaluate(element => (element as HTMLDetailsElement).open))) await page.getByText("Campanhas de Places", { exact: true }).click();
-  await expect(campaign).toContainText(currency(767.88));
-  await expect(campaign).toContainText("217");
+  await expect(campaign).toContainText(currency(390.94));
+  await expect(campaign).toContainText("108");
   expect(reads.some(read => read.table === "dashboard_ad_daily" && read.condition?.includes("metric_date.gte.2026-10-24") &&
     read.condition?.includes("metric_date.lte.2026-11-11"))).toBe(true);
 });
