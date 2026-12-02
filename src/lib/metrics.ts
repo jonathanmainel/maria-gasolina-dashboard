@@ -1,12 +1,21 @@
 import { differenceInCalendarDays, getDaysInMonth, parseISO } from "date-fns";
-import type { Channel, DateRange, Front, FrontDaily, FrontTotals, OrganicDaily, OrganicSummary, Platform } from "../types";
+import { isPlacesMedia } from "./commercial-classification";
+import type { Channel, DateRange, PaidFront, FrontDaily, FrontTotals, OrganicDaily, OrganicSummary, Platform } from "../types";
 
-export const emptyTotals: FrontTotals = { spend: 0, impressions: 0, reach: 0, clicks: 0, leads: 0, cpl: null, ctr: null, cpc: null, cpm: null, conv_rate: null };
+export const emptyTotals: FrontTotals = { spend: 0, impressions: 0, reach: null, clicks: 0, linkClicks: null, leads: 0, cpl: null, ctr: null, cpc: null, cpm: null, conv_rate: null };
 
 export function totals(rows: FrontDaily[]): FrontTotals {
-  const t = rows.reduce((acc, r) => ({ spend: acc.spend + r.spend, impressions: acc.impressions + r.impressions, reach: acc.reach + r.reach, clicks: acc.clicks + r.clicks, leads: acc.leads + r.leads }), { spend: 0, impressions: 0, reach: 0, clicks: 0, leads: 0 });
+  const t = rows.reduce((acc, row) => {
+    acc.spend += row.spend;
+    acc.impressions += row.impressions;
+    acc.clicks += row.clicks;
+    acc.leads += row.leads;
+    if (row.linkClicks != null) acc.linkClicks = (acc.linkClicks ?? 0) + row.linkClicks;
+    return acc;
+  }, { spend: 0, impressions: 0, clicks: 0, leads: 0, linkClicks: null as number | null });
   return {
     ...t,
+    reach: rows.length === 1 ? rows[0].reach : null,
     cpl: t.leads ? t.spend / t.leads : null,
     ctr: t.impressions ? (t.clicks * 100) / t.impressions : null,
     cpc: t.clicks ? t.spend / t.clicks : null,
@@ -15,28 +24,21 @@ export function totals(rows: FrontDaily[]): FrontTotals {
   };
 }
 
-export function inRange(rows: FrontDaily[], range: DateRange) {
+export function inRange<T extends { date: string }>(rows: T[], range: DateRange) {
   return rows.filter((r) => r.date >= range.start && r.date <= range.end);
 }
 
-export function previousRange(range: DateRange): DateRange {
-  const days = differenceInCalendarDays(parseISO(range.end), parseISO(range.start)) + 1;
-  const end = new Date(parseISO(range.start).getTime() - 86400000);
-  const start = new Date(end.getTime() - (days - 1) * 86400000);
-  const f = (d: Date) => d.toISOString().slice(0, 10);
-  return { start: f(start), end: f(end) };
-}
-
-export function byFront(rows: FrontDaily[], front: Front) { return rows.filter((r) => r.front === front); }
+export function byFront(rows: FrontDaily[], front: PaidFront) { return rows.filter((r) => r.front === front); }
+export function byPlaces(rows: FrontDaily[]) { return rows.filter((r) => isPlacesMedia(r.front)); }
 export function byChannel(rows: FrontDaily[], channel: Channel) { return rows.filter((r) => r.channel === channel); }
 
 export function dailySeries(rows: FrontDaily[]) {
-  const map = new Map<string, { date: string; spend: number; leads: number; clicks: number; impressions: number; franchise: number; condominium: number; meta: number; google: number; spend_franchise: number; spend_condominium: number }>();
+  const map = new Map<string, { date: string; spend: number; leads: number; clicks: number; impressions: number; franchise: number; places: number; meta: number; google: number; spend_franchise: number; spend_places: number }>();
   rows.forEach((r) => {
-    const e = map.get(r.date) ?? { date: r.date, spend: 0, leads: 0, clicks: 0, impressions: 0, franchise: 0, condominium: 0, meta: 0, google: 0, spend_franchise: 0, spend_condominium: 0 };
+    const e = map.get(r.date) ?? { date: r.date, spend: 0, leads: 0, clicks: 0, impressions: 0, franchise: 0, places: 0, meta: 0, google: 0, spend_franchise: 0, spend_places: 0 };
     e.spend += r.spend; e.leads += r.leads; e.clicks += r.clicks; e.impressions += r.impressions;
-    e[r.front] += r.leads;
-    e[r.front === "franchise" ? "spend_franchise" : "spend_condominium"] += r.spend;
+    if (r.front === "franchise") { e.franchise += r.leads; e.spend_franchise += r.spend; }
+    if (isPlacesMedia(r.front)) { e.places += r.leads; e.spend_places += r.spend; }
     if (r.channel === "meta_ads") e.meta += r.leads; else e.google += r.leads;
     map.set(r.date, e);
   });
@@ -112,10 +114,4 @@ export function monthProgress(range: DateRange) {
   const daysInMonth = getDaysInMonth(end);
   const elapsed = end.getDate();
   return { daysInMonth, elapsed, ratio: elapsed / daysInMonth };
-}
-
-export function pacing(actual: number, goal: number, ratio: number) {
-  const expected = goal * ratio;
-  const projected = ratio > 0 ? actual / ratio : 0;
-  return { expected, projected, attainment: goal ? (actual * 100) / goal : null, delta: expected ? ((actual - expected) * 100) / expected : null };
 }

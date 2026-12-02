@@ -1,5 +1,5 @@
 import type { AnalyticsAcquisitionItem, AnalyticsDailyMetric, AnalyticsEventItem, AnalyticsKpis, AnalyticsLandingPageItem, CursorPage, DateRange, EntityItem, EntityLevel, OverviewResponse, PmaxItem, PmaxLevel, Source } from "../types";
-import { mockAnalyticsAcquisition, mockAnalyticsEvents, mockAnalyticsLandingPages, mockEntities, mockOverview, mockPmax } from "../data/mock";
+import { analyticsKpis, demoSiteDaily, mockAnalyticsAcquisition, mockAnalyticsEvents, mockAnalyticsLandingPages, mockEntities, mockOverview, mockPmax } from "../data/mock";
 import { supabase } from "./supabase";
 import { getMetaCreativePreviews } from "./creative-previews";
 import { rankedCreativeIds } from "./creatives";
@@ -16,7 +16,7 @@ export const isDemoMode =
 
 const delay = (ms = 260) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
-export async function getOverview(range: DateRange): Promise<OverviewResponse> {
+export async function getOverview(range: DateRange, previous?: DateRange): Promise<OverviewResponse> {
   if (isDemoMode) {
     await delay();
     return { ...mockOverview, period: { ...mockOverview.period, ...range } };
@@ -26,6 +26,7 @@ export async function getOverview(range: DateRange): Promise<OverviewResponse> {
     p_client_slug: CLIENT_SLUG,
     p_start_date: range.start,
     p_end_date: range.end,
+    ...(previous && { p_comparison_start_date: previous.start, p_comparison_end_date: previous.end }),
   });
   if (error) throw error;
   return data as OverviewResponse;
@@ -196,14 +197,14 @@ export const getAllAnalyticsLandingPages = (range: DateRange) =>
 // (`get_dashboard_entities`) entregam totais agregados do período, e não a série
 // por dia que os gráficos de evolução precisam. Nenhuma RPC nova foi criada.
 //
-// A frente (franquias x condomínios) não existe no banco: ela vem do padrão de
-// nomenclatura das campanhas ("MG | ... | FRANQUIA | ..."). O que não casa com
-// nenhum dos dois padrões é somado em `unclassified` e declarado na interface,
-// em vez de ser jogado numa frente arbitrária ou descartado em silêncio.
-// ---------------------------------------------------------------------------
+// Classificação das frentes a partir das linhas de campanha e de anúncio.
 import { demoCampaigns, demoCreatives, demoFrontDaily, demoOrganicDaily, demoOrganicPosts } from "../data/demo";
-import { previousRange } from "./metrics";
-import type { CampaignRow, Channel, Creative, Front, FrontDaily, OrganicDaily, OrganicPost } from "../types";
+import { comparisonPeriod } from "./reporting-period";
+import { commercialFronts } from "./fronts";
+import { allocatePaidMedia, classifiedAdKey, sumPaid, type AdDailyRow, type CampaignDailyRow, type ClassifiedAd, type PaidDiagnostics } from "./paid-allocation";
+import type { CampaignRow, Channel, Creative, FrontDaily, OrganicDaily, OrganicPost } from "../types";
+import { isPlacesMedia } from "./commercial-classification";
+export { classifyFront } from "./commercial-classification";
 
 export interface UnclassifiedSpend {
   campaigns: string[];
@@ -216,42 +217,10 @@ export interface FrontBundle {
   campaigns: CampaignRow[];
   creatives: Creative[];
   unclassified: UnclassifiedSpend;
+  diagnostics?: PaidDiagnostics;
+  placesCampaigns?: CampaignRow[];
+  classifiedAds?: ClassifiedAd[];
   origin: "supabase" | "demo";
-}
-
-const FRANCHISE_PATTERN = /franq/i;
-const CONDOMINIUM_PATTERN = /cond/i;
-
-export function classifyFront(name: string | null | undefined): Front | null {
-  const value = name ?? "";
-  if (FRANCHISE_PATTERN.test(value)) return "franchise";
-  if (CONDOMINIUM_PATTERN.test(value)) return "condominium";
-  return null;
-}
-
-const num = (value: unknown) => {
-  const parsed = typeof value === "number" ? value : Number(value ?? 0);
-  return Number.isFinite(parsed) ? parsed : 0;
-};
-
-function normalizeStatus(status: string | null | undefined): CampaignRow["status"] {
-  const value = (status ?? "").toUpperCase();
-  if (value === "ACTIVE" || value === "ENABLED") return "ACTIVE";
-  if (value === "PAUSED") return "PAUSED";
-  if (value === "REMOVED" || value === "DELETED" || value === "ARCHIVED") return "REMOVED";
-  if (value === "LEARNING") return "LEARNING";
-  return "PAUSED";
-}
-
-/** Objetivo textual da campanha, inferido do nome — o banco não guarda esse campo. */
-function inferObjective(name: string, channel: Channel): string {
-  const value = name.toUpperCase();
-  if (/RMKT|REMARKETING|RETARGET/.test(value)) return "Remarketing";
-  if (/PERFORMANCE ?MAX|PMAX/.test(value)) return "Performance Max";
-  if (/SEARCH|PESQUISA/.test(value)) return "Rede de Pesquisa";
-  if (/DISPLAY/.test(value)) return "Display";
-  if (/LEAD|FORMUL/.test(value)) return "Leads";
-  return channel === "google_ads" ? "Google Ads" : "Meta Ads";
 }
 
 function inferFormat(name: string): Creative["format"] {
@@ -332,133 +301,61 @@ export async function getRetaguardaOrganic(range: DateRange) {
   return summarizeOrganic(rows);
 }
 
-interface CampaignDailyRow {
-  source: Channel; campaign_id: string; campaign_name: string | null; campaign_status: string | null;
-  metric_date: string; impressions: number | null; reach: number | null; clicks: number | null;
-  link_clicks: number | null; conversions: number | null; spend: number | null;
-}
-
-interface AdDailyRow {
-  source: Channel; ad_id: string; ad_name: string | null; campaign_name: string | null;
-  impressions: number | null; clicks: number | null; conversions: number | null; spend: number | null;
-}
-
 function demoBundle(range: DateRange): FrontBundle {
   const inPeriod = demoFrontDaily.filter((r) => r.date >= range.start && r.date <= range.end);
+  const campaigns = demoCampaigns(inPeriod);
   return {
     daily: demoFrontDaily,
-    campaigns: demoCampaigns(inPeriod),
+    campaigns,
+    placesCampaigns: campaigns.filter(campaign => campaign.front !== "places" && isPlacesMedia(campaign.front)),
     creatives: demoCreatives(inPeriod),
     unclassified: { campaigns: [], spend: 0, leads: 0 },
     origin: "demo",
   };
 }
 
-export async function getFrontData(range: DateRange): Promise<FrontBundle> {
+export async function getFrontData(range: DateRange, previous = comparisonPeriod(range).previous): Promise<FrontBundle> {
   if (isDemoMode) {
     await delay(180);
     return demoBundle(range);
   }
   if (!supabase) throw new Error("A conexão com o Supabase ainda não foi configurada.");
 
-  const previous = previousRange(range);
   const clientId = await getClientId();
 
-  // Período atual + período de comparação numa leitura só: os cards, o gráfico e
-  // os deltas ficam sempre no mesmo intervalo, sem uma segunda requisição que
-  // possa chegar fora de ordem.
+  // Both grains cover exactly the selected and comparison windows from PR #30.
+  const dateFilter = `and(metric_date.gte.${previous.start},metric_date.lte.${previous.end}),and(metric_date.gte.${range.start},metric_date.lte.${range.end})`;
+  const adDateFilter = `and(source.eq.meta_ads,metric_date.gte.${previous.start},metric_date.lte.${previous.end}),and(metric_date.gte.${range.start},metric_date.lte.${range.end})`;
+  const fields = "source,account_id,campaign_id,campaign_name,metric_date,impressions,reach,clicks,link_clicks,conversions,spend";
   const [campaignRows, adRows] = await Promise.all([
-    fetchAllRows<CampaignDailyRow>(
-      "dashboard_campaign_daily",
-      "source,campaign_id,campaign_name,campaign_status,metric_date,impressions,reach,clicks,link_clicks,conversions,spend",
-      (query) => query.eq("client_id", clientId).gte("metric_date", previous.start).lte("metric_date", range.end),
-    ),
-    fetchAllRows<AdDailyRow>(
-      "dashboard_ad_daily",
-      "source,ad_id,ad_name,campaign_name,impressions,clicks,conversions,spend",
-      (query) => query.eq("client_id", clientId).gte("metric_date", range.start).lte("metric_date", range.end),
-    ),
+    fetchAllRows<CampaignDailyRow>("dashboard_campaign_daily", `${fields},campaign_status`,
+      (query) => query.eq("client_id", clientId).or(dateFilter).order("id")),
+    fetchAllRows<AdDailyRow>("dashboard_ad_daily", `${fields},adset_id,adset_name,ad_id,ad_name`,
+      (query) => query.eq("client_id", clientId).or(adDateFilter).order("id")),
   ]);
+  const { daily, campaigns, placesCampaigns, ads, diagnostics } = allocatePaidMedia(campaignRows, adRows, range);
 
-  // --- série diária por frente e canal ---
-  const dailyMap = new Map<string, FrontDaily>();
-  const unclassifiedNames = new Set<string>();
-  let unclassifiedSpend = 0;
-  let unclassifiedLeads = 0;
-
-  campaignRows.forEach((row) => {
-    const front = classifyFront(row.campaign_name ?? row.campaign_id);
-    if (!front) {
-      if (row.metric_date >= range.start && row.metric_date <= range.end) {
-        unclassifiedNames.add(row.campaign_name ?? row.campaign_id);
-        unclassifiedSpend += num(row.spend);
-        unclassifiedLeads += num(row.conversions);
-      }
-      return;
-    }
-    const key = `${row.metric_date}|${front}|${row.source}`;
-    const entry = dailyMap.get(key)
-      ?? { date: row.metric_date, front, channel: row.source, spend: 0, impressions: 0, reach: 0, clicks: 0, leads: 0 };
-    entry.spend += num(row.spend);
-    entry.impressions += num(row.impressions);
-    entry.reach += num(row.reach);
-    entry.clicks += num(row.clicks);
-    entry.leads += num(row.conversions);
-    dailyMap.set(key, entry);
-  });
-
-  // --- campanhas agregadas no período atual ---
-  const campaignMap = new Map<string, CampaignRow>();
-  campaignRows
-    .filter((row) => row.metric_date >= range.start && row.metric_date <= range.end)
-    .forEach((row) => {
-      const front = classifyFront(row.campaign_name ?? row.campaign_id);
-      if (!front) return;
-      const name = row.campaign_name ?? row.campaign_id;
-      const entry = campaignMap.get(row.campaign_id) ?? {
-        id: row.campaign_id, name, front, channel: row.source,
-        objective: inferObjective(name, row.source), status: normalizeStatus(row.campaign_status),
-        spend: 0, impressions: 0, clicks: 0, leads: 0, cpl: null, ctr: null, cpc: null,
-      };
-      entry.spend += num(row.spend);
-      entry.impressions += num(row.impressions);
-      entry.clicks += num(row.clicks);
-      entry.leads += num(row.conversions);
-      campaignMap.set(row.campaign_id, entry);
-    });
-
-  const campaigns = [...campaignMap.values()].map((campaign) => ({
-    ...campaign,
-    cpl: campaign.leads > 0 ? campaign.spend / campaign.leads : null,
-    ctr: campaign.impressions > 0 ? (campaign.clicks * 100) / campaign.impressions : null,
-    cpc: campaign.clicks > 0 ? campaign.spend / campaign.clicks : null,
-  }));
-
-  // --- criativos (anúncios) agregados no período atual ---
-  const creativeMap = new Map<string, Creative>();
-  adRows.forEach((row) => {
-    const front = classifyFront(row.campaign_name ?? row.ad_name);
-    if (!front) return;
-    const name = row.ad_name ?? row.ad_id;
-    const entry = creativeMap.get(row.ad_id) ?? {
-      id: row.ad_id, name, front, channel: row.source, format: inferFormat(name),
-      headline: row.campaign_name ?? name, palette: paletteFor(row.ad_id),
-      spend: 0, impressions: 0, clicks: 0, leads: 0, cpl: null, ctr: null, hook_rate: null,
+  const creativeSlices = new Map<string, ClassifiedAd[]>();
+  for (const ad of ads) {
+    if (!Object.hasOwn(commercialFronts, ad.front)) continue;
+    const key = classifiedAdKey(ad);
+    const group = creativeSlices.get(key) ?? [];
+    group.push(ad);
+    creativeSlices.set(key, group);
+  }
+  const creatives: Creative[] = [...creativeSlices].map(([key, rows]) => {
+    const ad = rows.reduce((latest, row) => row.date >= latest.date ? row : latest);
+    const metrics = sumPaid(rows);
+    return {
+      id: ad.adId, key, name: ad.adName, front: ad.front, channel: ad.channel, format: inferFormat(ad.adName),
+      headline: ad.campaignName, palette: paletteFor(ad.adId), ...metrics,
+      cpl: metrics.leads ? metrics.spend / metrics.leads : null,
+      ctr: metrics.impressions ? metrics.clicks * 100 / metrics.impressions : null,
+      hook_rate: null,
     };
-    entry.spend += num(row.spend);
-    entry.impressions += num(row.impressions);
-    entry.clicks += num(row.clicks);
-    entry.leads += num(row.conversions);
-    creativeMap.set(row.ad_id, entry);
   });
 
-  const creatives: Creative[] = [...creativeMap.values()].map((creative) => ({
-    ...creative,
-    cpl: creative.leads > 0 ? creative.spend / creative.leads : null,
-    ctr: creative.impressions > 0 ? (creative.clicks * 100) / creative.impressions : null,
-  }));
-
-  // Metadados existentes classificam os anúncios antes do ranking; só os Top 9
+  // Metadados existentes classificam os anúncios antes do ranking; só os Top 6
   // de cada tipo/frente recebem URLs assinadas. A mesma leitura atende os dois
   // grupos, sem downloads de imagem ou chamadas à Meta para descobrir o formato.
   // Todas as métricas acima já estão finais; arte ausente não remove anúncios.
@@ -468,7 +365,7 @@ export async function getFrontData(range: DateRange): Promise<FrontBundle> {
       ...c,
       creative_type: metadata.get(c.id)?.creative_type,
       preview_media_type: metadata.get(c.id)?.preview_media_type,
-    })), ["franchise", "condominium"]),
+    })), Object.values(commercialFronts).map(front => front.id)),
   }).catch(() => new Map());
   for (const creative of creatives) {
     if (creative.channel !== "meta_ads") continue;
@@ -482,10 +379,16 @@ export async function getFrontData(range: DateRange): Promise<FrontBundle> {
   }
 
   return {
-    daily: [...dailyMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    daily,
     campaigns,
     creatives,
-    unclassified: { campaigns: [...unclassifiedNames], spend: unclassifiedSpend, leads: unclassifiedLeads },
+    placesCampaigns,
+    classifiedAds: ads.filter(ad => ad.channel === "meta_ads"),
+    diagnostics,
+    unclassified: {
+      campaigns: campaigns.filter(campaign => campaign.front === "unclassified").map(campaign => campaign.name),
+      spend: diagnostics.unclassified.spend, leads: diagnostics.unclassified.leads,
+    },
     origin: "supabase",
   };
 }
@@ -523,15 +426,23 @@ export interface SiteOverviewBundle {
  * próprio estado de carregamento e de erro, então uma RPC secundária que falhe
  * não derruba os KPIs nem o gráfico principal.
  */
-export async function getSiteOverview(range: DateRange): Promise<SiteOverviewBundle> {
-  const overview = await getOverview(range);
+export async function getSiteOverview(range: DateRange, previous?: DateRange): Promise<SiteOverviewBundle> {
+  const inRange = (day: AnalyticsDailyMetric, period: DateRange) => day.date >= period.start && day.date <= period.end;
+  if (isDemoMode) {
+    await delay();
+    const comparison = previous ?? comparisonPeriod(range).previous;
+    const daily = demoSiteDaily.filter(day => inRange(day, range));
+    const previousDaily = demoSiteDaily.filter(day => inRange(day, comparison));
+    return { current: analyticsKpis(daily), previous: analyticsKpis(previousDaily), daily, origin: "demo" };
+  }
+  const overview = await getOverview(range, previous);
   return {
     current: overview.analytics?.current ?? null,
     previous: overview.analytics?.previous ?? null,
     // O recorte por período é defensivo: garante que a série do gráfico nunca
     // inclua dias do período de comparação, qualquer que seja a RPC.
-    daily: (overview.analytics?.daily ?? []).filter((day) => day.date >= range.start && day.date <= range.end),
-    origin: isDemoMode ? "demo" : "supabase",
+    daily: (overview.analytics?.daily ?? []).filter(day => inRange(day, range)),
+    origin: "supabase",
   };
 }
 

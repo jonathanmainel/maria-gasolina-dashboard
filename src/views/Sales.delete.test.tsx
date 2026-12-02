@@ -22,7 +22,7 @@ afterEach(()=>{cleanup();remove.mockClear();});
 describe("confirmação da exclusão de um único registro",()=>{
  it.each(["viewer","editor"] as const)("%s não recebe ação de excluir",role=>{render(<CrmView data={fixture(role)} range={range}/>);expect(screen.queryByText("Excluir resultado do período")).toBeNull();});
  it("admin confirma frente, natureza e período; cancelar não escreve",async()=>{
-  render(<CrmView data={fixture("admin")} range={range}/>);fireEvent.click(screen.getByText("Excluir resultado do período"));expect(screen.getByRole("alertdialog").textContent).toContain("Franquias");fireEvent.click(screen.getByText("Cancelar exclusão"));expect(remove).not.toHaveBeenCalled();
+  render(<CrmView data={fixture("admin")} range={range}/>);fireEvent.click(screen.getByText("Editar resultados"));fireEvent.click(screen.getByText("Excluir resultado do período"));expect(screen.getByRole("alertdialog").textContent).toContain("Expansão");fireEvent.click(screen.getByText("Cancelar exclusão"));expect(remove).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Excluir resultado do período"));fireEvent.click(screen.getByText("Confirmar exclusão"));await waitFor(()=>expect(remove).toHaveBeenCalledWith({front:"franchise",kind:"result",range}));
  });
  it("compartilhamento, prévia e gate bloqueado não mostram exclusão",()=>{
@@ -31,6 +31,6 @@ describe("confirmação da exclusão de um único registro",()=>{
   rerender(<CrmView data={fixture("admin")} range={range} preview/>);expect(screen.queryByText("Excluir resultado do período")).toBeNull();
  });
  it("perda de permissão fecha a confirmação e desabilita a ação",()=>{
-  const {rerender}=render(<CrmView data={fixture("admin")} range={range}/>);fireEvent.click(screen.getByText("Excluir resultado do período"));rerender(<CrmView data={fixture("viewer")} range={range}/>);expect(screen.queryByRole("alertdialog")).toBeNull();expect(remove).not.toHaveBeenCalled();
+  const {rerender}=render(<CrmView data={fixture("admin")} range={range}/>);fireEvent.click(screen.getByText("Editar resultados"));fireEvent.click(screen.getByText("Excluir resultado do período"));rerender(<CrmView data={fixture("viewer")} range={range}/>);expect(screen.queryByRole("alertdialog")).toBeNull();expect(remove).not.toHaveBeenCalled();
  });
 });

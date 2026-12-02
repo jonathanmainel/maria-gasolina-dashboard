@@ -3,7 +3,7 @@ import { ChevronDown, ChevronsUpDown, ChevronUp, ImageOff, PlayCircle } from "lu
 import { useMemo, useState } from "react";
 import type { DetailRow } from "../lib/detail-rows";
 import { ExpandableTableFooter, useExpandableRows } from "./ui/expandable-table";
-import { integer, money, percent } from "../lib/format";
+import { conversionCount, integer, money, percent } from "../lib/format";
 import { viewableImage } from "../lib/media";
 import { ImageLightbox } from "./ImageLightbox";
 
@@ -116,7 +116,7 @@ export function DataTable({
                 {showChannel && <Metric label="Canal" value={item.channel === "meta_ads" ? "Meta" : "Google"} />}
                 <Metric label="Impressões" value={integer(item.impressions)} />
                 <Metric label="Cliques" value={integer(item.clicks)} />
-                <Metric label="Resultados" value={integer(item.results)} />
+                <Metric label="Resultados" value={conversionCount(item.results)} />
                 <Metric label="CTR" value={percent(item.ctr)} />
                 <Metric label="Custo / resultado" value={money(item.cost_per_result)} />
                 {item.pmax && item.field_type && <Metric label="Tipo" value={assetType(item.field_type)} />}
@@ -162,7 +162,7 @@ function DataRow({ item, showChannel, showAssetType, onZoom }: { item: DetailRow
       <td>{money(item.spend)}</td>
       <td>{integer(item.impressions)}</td>
       <td>{integer(item.clicks)}</td>
-      <td>{integer(item.results)}</td>
+      <td>{conversionCount(item.results)}</td>
       <td>{percent(item.ctr)}</td>
       <td>{money(item.cost_per_result)}</td>
     </tr>

@@ -62,14 +62,19 @@ interface Props {
   onSave: (next: Record<string, number>) => Promise<unknown>;
   /** Bloco de leitura opcional exibido acima dos campos (métricas derivadas, por exemplo). */
   summary?: ReactNode;
+  onDraftChange?: (values: Record<string, string> | null) => void;
   footNote?: ReactNode;
   saveLabel?: string;
   /** Somente leitura: preserva valores e impede abrir/enviar o editor. */
   readOnly?: boolean;
+  initialEditing?: boolean;
+  editingExtra?: ReactNode;
+  onCancel?: () => void;
+  visibleFieldKeys?: readonly string[];
 }
 
-export function ManualNumbersPanel({ title, description, badge, fields, values, onSave, summary, footNote, saveLabel = "Salvar", readOnly = false }: Props) {
-  const [editing, setEditing] = useState(false);
+export function ManualNumbersPanel({ title, description, badge, fields, values, onSave, summary, onDraftChange, footNote, saveLabel = "Salvar", readOnly = false, initialEditing = false, editingExtra, onCancel, visibleFieldKeys }: Props) {
+  const [editing, setEditing] = useState(initialEditing && !readOnly);
   const [draft, setDraft] = useState<Record<string, string>>(() => toDraft(values));
   const [invalid, setInvalid] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -81,10 +86,11 @@ export function ManualNumbersPanel({ title, description, badge, fields, values, 
   useEffect(() => { if (!saved) return; const timer = window.setTimeout(() => setSaved(false), 2600); return () => window.clearTimeout(timer); }, [saved]);
 
   useEffect(() => { if (readOnly) { setEditing(false); setInvalid([]); setError(null); setSaved(false); } }, [readOnly]);
+  useEffect(() => { onDraftChange?.(editing ? draft : null); }, [editing, draft, onDraftChange]);
 
-  const sections = toSections(fields);
+  const sections = toSections(visibleFieldKeys ? fields.filter(field => visibleFieldKeys.includes(field.key)) : fields);
 
-  const cancel = () => { setDraft(toDraft(values)); setInvalid([]); setError(null); setEditing(false); };
+  const cancel = () => { setDraft(toDraft(values)); setInvalid([]); setError(null); setEditing(false); onCancel?.(); };
 
   const submit = async () => {
     if (saving || readOnly) return;
@@ -161,6 +167,7 @@ export function ManualNumbersPanel({ title, description, badge, fields, values, 
           )}
         </div>
       ))}
+      {editing && !readOnly && editingExtra}
       {error && <p className="manual-error" role="alert"><AlertCircle size={15} />{error}</p>}
       {saved && <p className="manual-saved"><Check size={15} />Valores salvos. As telas já refletem os novos números.</p>}
       {footNote && <p className="manual-foot">{footNote}</p>}

@@ -30,11 +30,13 @@ test("desktop: visão executiva, período, frentes, plataformas, detalhamento e 
   const comparison = dialog.getByRole("checkbox", { name: "Comparar com período anterior" });
   await expect(comparison).toBeChecked();
   await comparison.uncheck({ force: true });
-  const start = new Date(`${await dialog.getByLabel("De", { exact: true }).inputValue()}T12:00:00`);
-  start.setDate(start.getDate() + 1);
-  const changedStart = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
-  await dialog.getByLabel("De", { exact: true }).fill(changedStart);
+  const startInput = dialog.getByLabel("De", { exact: true });
   const end = await dialog.getByLabel("Até", { exact: true }).inputValue();
+  const initialStart = await startInput.inputValue();
+  const start = new Date(`${initialStart}T12:00:00`);
+  start.setDate(start.getDate() + (initialStart === end ? -1 : 1));
+  const changedStart = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
+  await startInput.fill(changedStart);
   await dialog.getByRole("button", { name: "Aplicar período", exact: true }).click();
   await expect(dialog).toHaveCount(0);
 

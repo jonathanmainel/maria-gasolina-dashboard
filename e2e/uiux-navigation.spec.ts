@@ -73,11 +73,11 @@ test('shared mobile theme remains reachable',async({page,context})=>{
   await page.getByRole('button',{name:'Alternar tema',exact:true}).click();await expect(page.locator('html')).toHaveAttribute('data-theme','light');
   await expect(page.getByRole('button',{name:'Metas e ajustes',exact:true})).toHaveCount(0);
 });
-test('front filters, Top 3/9 and lightbox remain functional',async({page,context})=>{
+test('front filters, Top 3/6 and lightbox remain functional',async({page,context})=>{
   const state=await install(context);await ready(page,'condominium');
   for(const name of ['Meta Ads','Google Ads','Visão geral'])await page.getByRole('tab',{name,exact:true}).click();
   await expect(page.locator('.creative')).toHaveCount(3);
-  await page.getByRole('button',{name:'Ver mais criativos',exact:true}).click();await expect(page.locator('.creative')).toHaveCount(9);
+  await page.getByRole('button',{name:'Ver mais criativos',exact:true}).click();await expect(page.locator('.creative')).toHaveCount(6);
   const image=page.getByRole('button',{name:/Ampliar imagem:/}).first();await image.click();await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');await expect(image).toBeFocused();
   await page.getByRole('button',{name:'Mostrar menos',exact:true}).click();await expect(page.locator('.creative')).toHaveCount(3);

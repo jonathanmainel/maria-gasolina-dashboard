@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CREATIVE_RANKING_LIMIT } from "./creatives";
 
 const mocks = vi.hoisted(() => ({
   rows: vi.fn(), sign: vi.fn(), user: { id: "member-1" }, filters: [] as Array<[string, unknown]>,
@@ -106,14 +107,14 @@ it("lê classificação de todos, mas só assina os selecionados sem repetir a c
     selectPreviewIds: metadata => {
       expect(metadata.size).toBe(30);
       expect(metadata.get("ad-20")?.preview_media_type).toBe("image");
-      return [...metadata.values()].filter(m=>m.preview_media_type==="video").slice(0,9).concat(
-        [...metadata.values()].filter(m=>m.preview_media_type==="image").slice(0,9)).map(m=>m.ad_id);
+      return [...metadata.values()].filter(m=>m.preview_media_type==="video").slice(0,CREATIVE_RANKING_LIMIT).concat(
+        [...metadata.values()].filter(m=>m.preview_media_type==="image").slice(0,CREATIVE_RANKING_LIMIT)).map(m=>m.ad_id);
     },
   });
   expect(mocks.rows).toHaveBeenCalledTimes(1);
   expect(mocks.sign).toHaveBeenCalledTimes(1);
-  expect(mocks.sign.mock.calls[0][0]).toHaveLength(18);
-  expect([...previews.values()].filter(p=>p.preview_url)).toHaveLength(18);
+  expect(mocks.sign.mock.calls[0][0]).toHaveLength(CREATIVE_RANKING_LIMIT * 2);
+  expect([...previews.values()].filter(p=>p.preview_url)).toHaveLength(CREATIVE_RANKING_LIMIT * 2);
   expect(previews.get("ad-14")).toMatchObject({creative_type:"video",preview_url:null});
 });
 it("não presume imagem para dinâmico sem evidência e preserva vídeo com thumbnail JPEG", async () => {
@@ -128,10 +129,10 @@ it("mantém lotes de 100 metadados, sem assinar fora da seleção", async () => 
   const ids=Array.from({length:205},(_,i)=>`batch-${i}`);
   mocks.rows.mockImplementation(async(batch:string[])=>({data:batch.map(id=>row(id,"video")),error:null}));
   mocks.sign.mockImplementation(async(paths:string[])=>signed(paths));
-  const previews=await getMetaCreativePreviews(ids,42,{selectPreviewIds:metadata=>[...metadata.keys()].slice(0,9)});
+  const previews=await getMetaCreativePreviews(ids,42,{selectPreviewIds:metadata=>[...metadata.keys()].slice(0,CREATIVE_RANKING_LIMIT)});
   expect(mocks.rows.mock.calls.map(call=>call[0].length)).toEqual([100,100,5]);
   expect(previews.size).toBe(205);
-  expect(mocks.sign.mock.calls[0][0]).toHaveLength(9);
+  expect(mocks.sign.mock.calls[0][0]).toHaveLength(CREATIVE_RANKING_LIMIT);
 });
 it("não consulta metadados nem assina URLs sem membro autenticado", async () => {
   mocks.user.id="";

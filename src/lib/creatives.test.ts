@@ -77,24 +77,24 @@ describe("ranking de criativos: só peças de Meta Ads", () => {
 describe("ids enriquecidos com preview", () => {
   const fronts: readonly Front[] = ["franchise", "condominium"];
 
-  it("pede preview para os 9 primeiros de cada frente", () => {
+  it("pede preview para os 6 primeiros de cada frente", () => {
     const many = (front: Front, prefix: string) =>
       Array.from({ length: 14 }, (_, i) => creative({ id: `${prefix}-${String(i).padStart(2, "0")}`, front, leads: 100 - i }));
     const ids = rankedCreativeIds([...many("franchise", "f"), ...many("condominium", "c")], fronts);
     expect(ids).toHaveLength(CREATIVE_RANKING_LIMIT * 2);
-    expect(ids.slice(0, CREATIVE_RANKING_LIMIT)).toEqual(Array.from({ length: 9 }, (_, i) => `f-${String(i).padStart(2, "0")}`));
-    expect(ids.slice(CREATIVE_RANKING_LIMIT)).toEqual(Array.from({ length: 9 }, (_, i) => `c-${String(i).padStart(2, "0")}`));
+    expect(ids.slice(0, CREATIVE_RANKING_LIMIT)).toEqual(Array.from({ length: 6 }, (_, i) => `f-${String(i).padStart(2, "0")}`));
+    expect(ids.slice(CREATIVE_RANKING_LIMIT)).toEqual(Array.from({ length: 6 }, (_, i) => `c-${String(i).padStart(2, "0")}`));
   });
 
-  it("um Meta empurrado para fora do Top 9 geral pelo Google passa a receber preview", () => {
+  it("um Meta empurrado para fora do ranking geral pelo Google passa a receber preview", () => {
     // 8 anúncios do Google com muitos leads + 9 peças Meta. No corte antigo
     // (ordenar tudo → cortar → filtrar canal) só sobrava 1 id Meta.
     const google = Array.from({ length: 8 }, (_, i) => creative({ id: `g-${i}`, channel: "google_ads", leads: 1000 - i }));
     const meta = Array.from({ length: 9 }, (_, i) => creative({ id: `m-${i}`, leads: 100 - i }));
     const ids = rankedCreativeIds([...google, ...meta], ["franchise"]);
 
-    expect(ids).toEqual(meta.map((c) => c.id));
-    expect(ids).toHaveLength(9);
+    expect(ids).toEqual(meta.slice(0, 6).map((c) => c.id));
+    expect(ids).toHaveLength(6);
     // Nenhum id do Google é enviado ao backend de previews.
     expect(ids.some((id) => id.startsWith("g-"))).toBe(false);
 
@@ -108,7 +108,7 @@ describe("ids enriquecidos com preview", () => {
   });
 
   it("o teto de previews é o mesmo teto de cards da seção", () => {
-    expect(CREATIVE_RANKING_LIMIT).toBe(9);
+    expect(CREATIVE_RANKING_LIMIT).toBe(6);
     expect(CREATIVE_RANKING_PREVIEW).toBe(3);
   });
 });
@@ -127,21 +127,21 @@ describe("rankings independentes por representação", () => {
   ] as const)("classifica %j como %s sem usar extensão do preview", (fields, expected) => {
     expect(creativeCategory(creative({id:"a", ...fields, preview_url:"https://example.test/poster.jpg"}))).toBe(expected);
   });
-  it("filtra antes do Top 9 e cobre nove vídeos e nove estáticos de cada frente", () => {
+  it("filtra antes do Top 6 e cobre seis vídeos e seis estáticos de cada frente", () => {
     const ads = (["franchise", "condominium"] as const).flatMap(front =>
       (["video", "image"] as const).flatMap(type => Array.from({length:12}, (_, i) =>
         creative({id:`${front}-${type}-${i}`, front, creative_type:type, leads:(type === "video" ? 1000 : 100)-i}))));
     const before = [...ads];
     const ids = rankedCreativeIds(ads, ["franchise", "condominium"]);
-    expect(ids).toHaveLength(36);
+    expect(ids).toHaveLength(24);
     for(const front of ["franchise", "condominium"] as const) {
       for(const category of ["video", "static"] as const) {
-        const ranked = rankCreatives(ads,front,category).slice(0,9);
-        expect(ranked).toHaveLength(9);
+        const ranked = rankCreatives(ads,front,category).slice(0,6);
+        expect(ranked).toHaveLength(6);
         expect(ranked.every(c=>ids.includes(c.id))).toBe(true);
       }
     }
     expect(ads).toEqual(before);
-    expect(new Set(ids).size).toBe(36);
+    expect(new Set(ids).size).toBe(24);
   });
 });

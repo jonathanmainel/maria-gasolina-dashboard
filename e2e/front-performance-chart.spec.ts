@@ -55,7 +55,7 @@ async function verifyCards(page: Page, front: string, range: Range, channel = "a
   const spend = groups.reduce((sum, group) => sum + group.spend, 0);
   const leads = groups.reduce((sum, group) => sum + group.leads, 0);
   await expect(card(page, "Investimento")).toHaveText(money(spend));
-  await expect(card(page, front === "franchise" ? "Leads (candidatos)" : "Leads (indicações)")).toHaveText(integer(leads));
+  await expect(card(page, "Leads")).toHaveText(integer(leads));
   await expect(card(page, "Custo por lead")).toHaveText(leads ? money(spend / leads) : "—");
   return { spend, leads };
 }
@@ -152,6 +152,7 @@ test("mensal com um único agrupamento mantém o investimento visível", async (
 for (const front of ["company", "gym", "hospital"]) {
   test(`${front}: título atualizado, escalas e estado vazio preservado`, async ({ page }) => {
     await page.goto(`/dashboard/maria-gasolina?demo=1&view=${front}`);
+    await page.getByTestId("unavailable-front").locator("summary").filter({ hasText: "Indicadores de mídia" }).click();
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     for (const mode of ["Diário", "Semanal", "Mensal"] as const) {
       await panel(page).getByRole("tab", { name: mode, exact: true }).click();

@@ -70,7 +70,7 @@ for (const [width, height] of [
   [390, 844],
 ]) {
   for (const front of ["franchise", "condominium"])
-    test(`previews top 3/9 ${front} ${width}×${height}`, async ({
+    test(`previews top 3/6 ${front} ${width}×${height}`, async ({
       page,
     }, info) => {
       const state = await fixture(page);
@@ -91,7 +91,7 @@ for (const [width, height] of [
       await page
         .getByRole("button", { name: "Ver mais criativos", exact: false })
         .click();
-      await expect(page.locator(".creative")).toHaveCount(9);
+      await expect(page.locator(".creative")).toHaveCount(6);
       await page.getByRole("tab", {name:"Estáticos",exact:true}).click();
       await inspectImage(page, `FIXTURE ${front} 3`, 1080, 1350, 9 / 16);
       await page.getByRole("tab", {name:"Vídeos",exact:true}).click();
@@ -100,7 +100,7 @@ for (const [width, height] of [
         .locator(".creative-copy strong")
         .allTextContents();
       expect(names).toEqual(
-        [0,1,2,4,5,6,7,8,9].map(i => `FIXTURE ${front} ${i}`),
+        [0,1,2,4,5,6].map(i => `FIXTURE ${front} ${i}`),
       );
       expect(
         await page.evaluate(
@@ -110,7 +110,7 @@ for (const [width, height] of [
       expect(state.errors).toEqual([]);
       if (front === "franchise") expect(state.signatures).toBeGreaterThan(1);
       await page.screenshot({
-        path: info.outputPath("top-nine.png"),
+        path: info.outputPath("top-six.png"),
         fullPage: true,
       });
     });

@@ -59,8 +59,7 @@ describe("snapshot do kanban", () => {
   });
 
   it("conta oportunidades abertas somando as etapas comerciais, sem fechamento nem pós-venda", () => {
-    // 9 + 1962 + 474 + 72 + 0 + 194 + 0 + 0 = 2711. Contrato e Implantação fora.
-    expect(crm.open_opportunities).toBe(2711);
+    expect(crm.open_opportunities).toBe(2702);
   });
 
   it("expõe a etapa anterior ao fechamento como contagem, não como receita esperada", () => {
@@ -96,7 +95,7 @@ describe("resultado do período é independente do snapshot", () => {
 
   it("sem resultado informado, contratos e receita ficam em zero mesmo com o kanban cheio", () => {
     const crm = build(SNAPSHOT, NO_RESULTS);
-    expect(crm.open_opportunities).toBe(2711);
+    expect(crm.open_opportunities).toBe(2702);
     expect(crm.contracts).toBe(0);
     expect(crm.revenue).toBe(0);
   });
@@ -167,7 +166,7 @@ describe("funil de Condomínios", () => {
   it("tem 8 etapas e o pipeline aponta para Assembleia", () => {
     expect(crm.stages).toHaveLength(8);
     expect(crm.pipeline_stage?.id).toBe("assembly");
-    expect(crm.open_opportunities).toBe(3 + 798 + 9 + 11 + 547 + 13);
+    expect(crm.open_opportunities).toBe(798 + 9 + 11 + 547 + 13);
   });
 
   it("registra fechamento sem receita quando a frente não tem taxa direta", () => {
@@ -184,7 +183,7 @@ describe("funil de Condomínios", () => {
 
 describe("estado vazio", () => {
   it("preserva zeros informados sem inventar tempos desconhecidos", () => {
-    const empty = buildCrmSummary("condominium", { stages: {}, stage_days: {}, avg_ticket: 0 }, NO_RESULTS, { rows: [] });
+    const empty = buildCrmSummary("condominium", { stages: Object.fromEntries(crmStages("condominium").map(stage => [stage.id, 0])), stage_days: {}, avg_ticket: 0 }, NO_RESULTS, { rows: [] });
     expect(empty.stages).toHaveLength(8);
     expect(empty.stages.every((stage) => stage.count === 0)).toBe(true);
     expect(empty.open_opportunities).toBe(0);
@@ -241,10 +240,8 @@ describe("seed manual de apresentação", () => {
   });
 
   it("o pipeline aberto fica plausível nas duas frentes", () => {
-    // Franquias: 24+68+31+22+14+11+7+4 = 181 (sem Contrato nem Implantação).
-    expect(franchise.open_opportunities).toBe(181);
-    // Condomínios: 15+42+18+14+11+6 = 106.
-    expect(condominium.open_opportunities).toBe(106);
+    expect(franchise.open_opportunities).toBe(157);
+    expect(condominium.open_opportunities).toBe(91);
     expect(franchise.avg_cycle_days).toBe(28); // 1+2+3+4+5+6+4+3, sem os 12 de Implantação
     expect(condominium.avg_cycle_days).toBe(22); // 1+2+3+4+5+7, sem os 10 de Implantação
   });
@@ -299,7 +296,7 @@ describe("ausencia comercial separada de resultados mensurados", () => {
     expect(empty.monthly).toEqual(build().monthly); expect(empty.sources).toEqual(build().sources);
   });
   it("zero explicitamente informado continua zero e nao ausencia", () => {
-    const measured = buildCrmSummary("franchise", { stages: {}, stage_days: {}, avg_ticket: 0 }, NO_RESULTS, { rows: [] });
+    const measured = buildCrmSummary("franchise", { stages: Object.fromEntries(crmStages("franchise").map(stage => [stage.id, 0])), stage_days: {}, avg_ticket: 0 }, NO_RESULTS, { rows: [] });
     expect(measured.snapshot_available).toBe(true); expect(measured.results_available).toBe(true);
     expect(measured.contracts).toBe(0); expect(measured.revenue).toBe(0); expect(measured.open_opportunities).toBe(0);
     expect(measured.stages.every((stage) => stage.count === 0)).toBe(true);
@@ -310,4 +307,14 @@ describe("ausencia comercial separada de resultados mensurados", () => {
     const result = buildCrmSummary("franchise", null, RESULTS, { rows });
     expect(result.contracts).toBe(4); expect(result.revenue).toBe(338000); expect(result.open_opportunities).toBeNull();
   });
+});
+
+it("conta oportunidades desde Contato e mantém ausência de etapas indisponível", () => {
+  const stages = { lead: 461, contact: 300, recall: 250, fqc: 200, visit_call: 100, cof: 80, pre_contract: 50, waiting: 30, contract: 20, implementation: 10 };
+  expect(buildCrmSummary("franchise", { stages, stage_days: {} }, null, { rows: [] }).open_opportunities).toBe(1010);
+  const { recall, ...partial } = stages;
+  expect(recall).toBe(250);
+  const crm = buildCrmSummary("franchise", { stages: partial, stage_days: {} }, null, { rows: [] });
+  expect(crm.open_opportunities).toBeNull();
+  expect(crm.stages.find(stage => stage.id === "recall")?.count).toBeNull();
 });

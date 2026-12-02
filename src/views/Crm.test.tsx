@@ -94,18 +94,13 @@ describe("tela de CRM com os funis reais", () => {
       .forEach((retired) => expect(screen.queryByText(retired)).toBeNull());
   });
 
-  it("a etapa mais demorada é comercial, não a Implantação de 45 dias", () => {
+  it("omite tempos comerciais e referencias do funil", () => {
     render(<CrmView range={range} data={data} readOnly />);
-    const slowest = [...document.querySelectorAll(".panel")].find((panel) => panel.textContent?.includes("Etapa mais demorada"));
-    expect(slowest?.textContent).toContain("Visita / Call");
-    expect(slowest?.textContent).not.toContain("Implantação");
-    expect(slowest?.textContent).toContain("~12 dias");
+    expect(screen.queryByText("Tempo médio por etapa")).toBeNull();
+    expect(document.querySelector(".cycle-bar-legend")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Pipeline por etapa · Expansão" }).closest(".panel")?.textContent).not.toMatch(/dias/);
   });
 
-  it("a barra de ciclo não inclui a Implantação", () => {
-    render(<CrmView range={range} data={data} readOnly />);
-    expect(document.querySelector(".cycle-bar-legend")?.textContent).not.toContain("Implantação");
-  });
 });
 
 describe("snapshot e resultado não se misturam na tela", () => {
@@ -118,7 +113,7 @@ describe("snapshot e resultado não se misturam na tela", () => {
 
   it("o card de oportunidades abertas soma o estoque comercial", () => {
     render(<CrmView range={range} data={data} readOnly />);
-    expect(kpi("Oportunidades abertas")?.textContent).toContain("2.711");
+    expect(kpi("Oportunidades abertas")?.textContent).toContain("2.702");
   });
 
   it("nenhuma linha do funil exibe taxa de passagem entre colunas vizinhas", () => {
@@ -129,7 +124,7 @@ describe("snapshot e resultado não se misturam na tela", () => {
       expect(caption).not.toMatch(/saíram/);
     });
     // 1962 cards em "Contato" sobre 2711 abertos = 72% do pipeline aberto.
-    expect(captions.some((caption) => caption.includes("% do pipeline aberto"))).toBe(true);
+    expect(captions.some((caption) => caption.includes("% do pipeline aberto"))).toBe(false);
   });
 
   it("a tela não promete conversão, projeção nem origem de contrato", () => {
@@ -139,22 +134,22 @@ describe("snapshot e resultado não se misturam na tela", () => {
     expect(text).not.toContain("Pipeline projetado");
     expect(text).not.toContain("Projetado (pipeline aberto)");
     expect(text).not.toContain("Origem dos contratos");
-    expect(text).toContain("Origem dos leads de mídia");
+    expect(text).not.toContain("Origem dos leads de mídia");
   });
 
-  it("o gráfico mensal não anuncia contratos nem receita inferidos", () => {
+  it("remove o gráfico de mídia e negociações", () => {
     render(<CrmView range={range} data={data} readOnly />);
-    const chart = [...document.querySelectorAll(".panel")].find((panel) => panel.textContent?.includes("Leads de mídia mês a mês"));
-    expect(chart).not.toBeUndefined();
-    expect(chart?.textContent).not.toContain("Reuniões");
+    expect(screen.queryByText("Leads de mídia mês a mês")).toBeNull();
+    expect(screen.queryByText("Negociações recentes")).toBeNull();
   });
+
 });
 
 describe("editor manual em demonstracao", () => {
   beforeEach(() => { mode.demo = true; });
   it("expõe uma caixa para cada etapa do kanban", () => {
     render(<CrmView range={range} data={data} />);
-    fireEvent.click(screen.getAllByRole("button", { name: /Editar dados/ })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Editar pipeline" }));
     crmStageNames("franchise").forEach((name) => {
       expect(screen.getAllByLabelText(name).length).toBeGreaterThan(0);
     });
@@ -163,9 +158,7 @@ describe("editor manual em demonstracao", () => {
 
   it("tem um bloco separado para contratos fechados e receita do período", () => {
     render(<CrmView range={range} data={data} />);
-    const panel = [...document.querySelectorAll(".panel")].find((node) => node.textContent?.includes("Resultado do período · Franquias"));
-    expect(panel).not.toBeUndefined();
-    fireEvent.click(within(panel as HTMLElement).getByRole("button", { name: /Editar dados/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar resultados" }));
     expect(screen.getByLabelText("Contratos fechados no período")).not.toBeNull();
     expect(screen.getByLabelText("Receita do período")).not.toBeNull();
   });
@@ -173,26 +166,13 @@ describe("editor manual em demonstracao", () => {
 
 
 describe("CRM operacional sem registros comerciais", () => {
-  it("mantém os leads reais por canal e mês ao ligar e desligar os funis ilustrativos", () => {
-    const rows = [
-      {date:'2026-10-22',front:'franchise' as const,channel:'meta_ads' as const,spend:100,leads:50,clicks:100,impressions:1000,reach:900},
-      {date:'2026-10-22',front:'franchise' as const,channel:'google_ads' as const,spend:100,leads:20,clicks:100,impressions:1000,reach:900},
-    ];
-    const real = {...data,crm:{...data.crm,franchise:buildCrmSummary('franchise',null,null,{rows})}};
-    const before = JSON.stringify(real);
-    render(<CrmView range={range} data={real} readOnly />);
-    const sources = screen.getByRole('heading',{name:'Origem dos leads de mídia'}).closest('.panel')!;
-    const monthly = screen.getByRole('heading',{name:'Leads de mídia mês a mês'}).closest('.panel')!;
-    const sourceText = sources.textContent;
-    expect(sourceText).toContain('Meta Ads'); expect(sourceText).toContain('Google Ads');
-    fireEvent.click(screen.getByRole('button',{name:'Visualizar funis ilustrativos'}));
+  it("prévia ilustrativa não altera dados operacionais", () => {
+    const before = JSON.stringify(data.crm);
+    render(<CrmView range={range} data={data} readOnly />);
+    fireEvent.click(screen.getByRole("button", { name: "Visualizar funis ilustrativos" }));
     expect(screen.getAllByText(/Dados comerciais ilustrativos/).length).toBeGreaterThan(0);
-    expect(sources.textContent).toBe(sourceText);
-    expect(monthly.textContent).not.toContain('Nenhum lead');
-    fireEvent.click(screen.getByRole('button',{name:'Voltar aos dados reais'}));
-    expect(sources.textContent).toBe(sourceText);
-    expect(JSON.stringify(real)).toBe(before);
-    expect(screen.queryByRole('button',{name:/Editar dados/})).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Voltar aos dados reais" }));
+    expect(JSON.stringify(data.crm)).toBe(before);
   });
   it("mantem etapas e navegacao sem indicadores ficticios nem editor manual", () => {
     const empty = { ...data, crm: { ...data.crm,
@@ -200,14 +180,14 @@ describe("CRM operacional sem registros comerciais", () => {
       condominium: buildCrmSummary("condominium", null, null, { rows: [] }),
     } };
     render(<CrmView range={range} data={empty} />);
-    expect(funnelNames()).toEqual(crmStageNames("franchise"));
+    expect(funnelNames()).toEqual([]);
     expect([...document.querySelectorAll(".kpi-value strong")].map((node) => node.textContent)).toEqual(Array(6).fill("—"));
     expect([...document.querySelectorAll(".funnel3d-row-bottom b")].every((node) => node.textContent === "—")).toBe(true);
     expect(document.querySelector(".funnel3d-shape")).toBeNull();
     expect(screen.getAllByText("Aguardando preenchimento manual.").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /Editar dados/ })).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Places" }));
-    expect(funnelNames()).toEqual(crmStageNames("condominium"));
+    expect(funnelNames()).toEqual([]);
     expect([...document.querySelectorAll(".kpi-value strong")].every((node) => node.textContent === "—")).toBe(true);
   });
 });

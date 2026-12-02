@@ -170,21 +170,24 @@ export interface DateRange {
 // v2 — frentes, orgânico, CRM e metas
 // ---------------------------------------------------------------------------
 
-// Frentes com dados, métricas e funis existentes. Não ampliar sem um contrato de dados.
+// Frentes do contrato legado de metas e dados manuais.
 export type Front = "franchise" | "condominium";
-export type PendingFront = "company" | "gym" | "hospital";
-export type CommercialFront = Front | PendingFront;
+export type AdditionalPlaceFront = "company" | "gym" | "hospital";
+export type CommercialFront = Front | AdditionalPlaceFront;
+export type PaidFront = CommercialFront | "general" | "places_unassigned" | "unclassified";
 export type Channel = "google_ads" | "meta_ads";
 export type Platform = "instagram" | "facebook";
 export type AppView = "executive" | CommercialFront | "organic" | "site" | "retaguarda" | "crm" | "settings";
 
 export interface FrontDaily {
   date: string;
-  front: Front;
+  front: PaidFront;
   channel: Channel;
+  accountId?: string;
   spend: number;
   impressions: number;
-  reach: number;
+  reach: number | null;
+  linkClicks?: number | null;
   clicks: number;
   leads: number;
 }
@@ -192,7 +195,8 @@ export interface FrontDaily {
 export interface FrontTotals {
   spend: number;
   impressions: number;
-  reach: number;
+  reach: number | null;
+  linkClicks?: number | null;
   clicks: number;
   leads: number;
   cpl: number | null;
@@ -204,8 +208,10 @@ export interface FrontTotals {
 
 export interface CampaignRow {
   id: string;
+  key?: string;
+  linkClicks?: number | null;
   name: string;
-  front: Front;
+  front: PaidFront | "places";
   channel: Channel;
   objective: string;
   status: "ACTIVE" | "PAUSED" | "LEARNING" | "REMOVED";
@@ -220,8 +226,9 @@ export interface CampaignRow {
 
 export interface Creative {
   id: string;
+  key?: string;
   name: string;
-  front: Front;
+  front: PaidFront;
   channel: Channel;
   format: "video" | "image" | "carousel";
   creative_type?: "image" | "video" | "carousel" | "dynamic" | "unknown";
@@ -382,6 +389,14 @@ export interface Goals {
   contracts_condominium: number;
 }
 
+export interface CommercialGoals {
+  places_percent?: number;
+  condominium_budget?: number; condominium_leads?: number; condominium_cpl?: number;
+  company_budget?: number; company_leads?: number; company_cpl?: number;
+  gym_budget?: number; gym_leads?: number; gym_cpl?: number;
+  hospital_budget?: number; hospital_leads?: number; hospital_cpl?: number;
+}
+
 /**
  * Conteúdos publicados no Instagram no mês, preenchidos à mão — sem origem
  * automática ainda. `posts_published`/`stories_published` também alimentam o
@@ -526,6 +541,7 @@ export interface ManualPeriodResults {
 /** Bloco único de dados de negócio manuais, persistido por cliente. */
 export interface ManualBusinessData {
   goals: Goals;
+  commercialGoals?: CommercialGoals;
   /** [SNAPSHOT] Foto do kanban por frente. */
   funnel: Record<Front, ManualFunnelInput | null>;
   /** [RESULTADO] Fechamentos e receita do período por frente. */

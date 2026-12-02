@@ -8,14 +8,17 @@ async function go(page:Page,view='executive',present=false){
 async function pacingFits(items:Locator){
  expect(await items.count()).toBeGreaterThan(0);
  const issues=await items.evaluateAll(nodes=>nodes.flatMap(node=>{
-  const box=node.getBoundingClientRect(), axis=node.querySelector('.pacing-axis span')!.getBoundingClientRect(), values=node.querySelector('.pacing-values')!.getBoundingClientRect(), track=node.querySelector('.pacing-track')!.getBoundingClientRect(), mark=node.querySelector('.pacing-mark')!.getBoundingClientRect();
+  const box=node.getBoundingClientRect(), axis=node.querySelector('.pacing-axis span')?.getBoundingClientRect(), values=node.querySelector('.pacing-values')!.getBoundingClientRect(), track=node.querySelector('.pacing-track')!.getBoundingClientRect(), mark=node.querySelector('.pacing-mark')?.getBoundingClientRect();
   const failures=[]; const label=node.querySelector('.pacing-label')!.textContent;
-  if(!node.querySelector('.pacing-values')!.textContent!.includes(' de '))failures.push(`${label}: missing separator in readable value text`);
+  if(!/ de |Meta não definida/.test(node.querySelector('.pacing-values')!.textContent!))failures.push(`${label}: missing readable goal or availability`);
   const panel=node.closest('.panel')!.getBoundingClientRect();
   if(box.left<panel.left-1||box.right>panel.right+1||box.bottom>panel.bottom+1)failures.push(`${label}: card outside panel`);
-  if(axis.top<values.bottom||axis.top<track.bottom)failures.push(`${label}: caption overlaps values/track`);
-  if(axis.left<box.left-1||axis.right>box.right+1)failures.push(`${label}: caption outside card`);
-  if(Math.abs((axis.left+axis.right)/2-mark.left)>axis.width/2+2)failures.push(`${label}: caption too far from marker`);
+  if(Boolean(axis)!==Boolean(mark))failures.push(`${label}: marker without caption or caption without marker`);
+  if(axis&&mark){
+   if(axis.top<values.bottom||axis.top<track.bottom)failures.push(`${label}: caption overlaps values/track`);
+   if(axis.left<box.left-1||axis.right>box.right+1)failures.push(`${label}: caption outside card`);
+   if(Math.abs((axis.left+axis.right)/2-mark.left)>axis.width/2+2)failures.push(`${label}: caption too far from marker`);
+  }
   for(const child of node.querySelectorAll('.pacing-values b,.pacing-values span,.pacing-foot,.pacing-label')){
    const r=child.getBoundingClientRect();if(r.left<box.left-1||r.right>box.right+1||r.bottom>box.bottom+1)failures.push(`${label}: text outside card: ${child.textContent}`);
    if(child.clientWidth&&child.scrollWidth>child.clientWidth+1)failures.push(`${label}: text clipped: ${child.textContent}`);
@@ -34,7 +37,10 @@ for(const theme of ['dark','light'])for(const [width,height] of sizes)test(`goal
  for(let i=0;i<total;i++){
   const slide=page.locator('.present-slide'),id=await slide.getAttribute('data-slide'),kind=await slide.getAttribute('data-kind');
   if(kind==='pacing'||kind==='front'){
-   await pacingFits(page.locator('.present .pacing'));
+   if(id==='condominium'){
+    await expect(slide.getByText('CPL em relação ao alvo', {exact:true})).toBeVisible();
+    await expect(slide.locator('.pacing')).toHaveCount(0);
+   }else await pacingFits(page.locator('.present .pacing'));
    if(kind==='pacing')labels.push(...await page.locator('.pacing-label').allTextContents());
    await page.screenshot({path:info.outputPath(`present-${width}-${theme}-${id}.png`),animations:'disabled'});
   }
@@ -42,7 +48,7 @@ for(const theme of ['dark','light'])for(const [width,height] of sizes)test(`goal
   expect(overflow.x,`${id}: horizontal overflow`).toBeLessThanOrEqual(1);expect(overflow.y,`${id}: vertical overflow`).toBeLessThanOrEqual(2);
   await page.getByRole('button',{name:'Próximo',exact:true}).click();await expect(slide).not.toHaveAttribute('data-slide',id!);
  }
- expect(labels).toEqual(['Verba de mídia','Leads · Franquias','Leads · Condomínios','Posts publicados','Stories publicados']);
+ expect(labels).toEqual(['Verba de mídia','Leads · Places','Leads · Expansão','Posts publicados','Stories publicados']);
  await expect(page.locator('.present-slide')).toHaveAttribute('data-slide','executive');await page.keyboard.press('Escape');await expect(page.locator('.present')).toHaveCount(0);
  expect(state.writes).toEqual([]);expect(state.blocked).toEqual([]);
 });

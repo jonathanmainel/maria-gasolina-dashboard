@@ -5,6 +5,7 @@ import { defaultFunnel, defaultResults, normalizeFunnel, normalizeResults } from
 import { supabase } from "./supabase";
 import { loadCommercialAccess } from "./commercial-access";
 import { assertManualWriteConfirmed } from "./manual-write";
+import { normalizeCommercialGoals } from "./commercial-goals";
 import type { Front, ManualBusinessData, ManualStorage } from "../types";
 
 // Configuracoes manuais (metas e conteudos) continuam no Supabase/localStorage.
@@ -41,11 +42,18 @@ export interface ManualDataResult {
   data: ManualBusinessData;
   storage: ManualStorage;
   hasSavedRecord?: boolean;
+  configuredGoals?: Partial<ManualBusinessData["goals"]>;
   /** Motivo de ter caído no armazenamento local, quando houver. */
   fallbackReason?: string;
 }
 
 const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
+function configuredGoals(raw: unknown): Partial<ManualBusinessData["goals"]> {
+  const input = (raw as Partial<ManualBusinessData> | null)?.goals;
+  return Object.fromEntries(Object.entries(input ?? {}).filter(([key, value]) =>
+    Object.hasOwn(defaultManualData.goals, key) && isFiniteNumber(value) && value >= 0));
+}
 
 /** Normaliza o payload vindo do banco/localStorage contra os padrões, campo a campo. Exportada para teste. */
 export function normalize(raw: unknown, demo = isDemoMode): ManualBusinessData {
@@ -69,6 +77,7 @@ export function normalize(raw: unknown, demo = isDemoMode): ManualBusinessData {
   const results = (front: Front) => demo && source.results?.[front] !== null ? normalizeResults(front, source.results?.[front], source.funnel?.[front]) : null;
   return {
     goals: numbers(defaultManualData.goals, source.goals),
+    commercialGoals: normalizeCommercialGoals(source.commercialGoals),
     funnel: { franchise: funnel("franchise"), condominium: funnel("condominium") },
     results: { franchise: results("franchise"), condominium: results("condominium") },
     // Só as chaves do padrão sobrevivem: campos de módulos removidos (entregas
@@ -79,18 +88,22 @@ export function normalize(raw: unknown, demo = isDemoMode): ManualBusinessData {
 
 // A chave legada nao e removida: permanece recuperavel. Na operacao, somente
 // metas/entregas sao aproveitadas; campos comerciais nunca entram na normalizacao.
-function readLocal(): ManualBusinessData {
+function readLocal(): Pick<ManualDataResult, "data" | "configuredGoals"> {
   for (const key of isDemoMode ? [DEMO_LOCAL_KEY] : [LOCAL_KEY, LEGACY_LOCAL_KEY]) {
     try {
       const raw = window.localStorage.getItem(key);
-      if (raw) return normalize(JSON.parse(raw));
+      if (raw) {
+        const payload: unknown = JSON.parse(raw);
+        const data = normalize(payload);
+        return { data, configuredGoals: configuredGoals(payload) };
+      }
     } catch { /* tenta a proxima fonte de configuracoes, sem alterar o original */ }
   }
-  return isDemoMode ? demoManualData : defaultManualData;
+  return isDemoMode ? { data: demoManualData, configuredGoals: demoManualData.goals } : { data: defaultManualData };
 }
 
 function storagePayload(data: ManualBusinessData) {
-  return isDemoMode ? data : { goals: data.goals, delivery: data.delivery };
+  return isDemoMode ? data : { goals: data.goals, commercialGoals: data.commercialGoals, delivery: data.delivery };
 }
 
 function writeLocal(data: ManualBusinessData) {
@@ -106,10 +119,10 @@ async function clientId(): Promise<number | null> {
 
 export async function loadManualData(): Promise<ManualDataResult> {
   if (isDemoMode || !supabase) {
-    return { data: readLocal(), storage: "local", fallbackReason: isDemoMode ? "Modo demonstração" : "Supabase não configurado" };
+    return { ...readLocal(), storage: "local", fallbackReason: isDemoMode ? "Modo demonstração" : "Supabase não configurado" };
   }
   const id = await clientId();
-  if (id == null) return { data: readLocal(), storage: "local", fallbackReason: "Cliente não encontrado no Supabase" };
+  if (id == null) return { ...readLocal(), storage: "local", fallbackReason: "Cliente não encontrado no Supabase" };
 
   const { data, error } = await supabase
     .from("dashboard_manual_inputs")
@@ -120,18 +133,19 @@ export async function loadManualData(): Promise<ManualDataResult> {
 
   if (error) {
     if (MISSING_TABLE.has(error.code)) {
-      return { data: readLocal(), storage: "local", fallbackReason: "Tabela dashboard_manual_inputs ainda não aplicada" };
+      return { ...readLocal(), storage: "local", fallbackReason: "Tabela dashboard_manual_inputs ainda não aplicada" };
     }
     throw error;
   }
-  return { data: normalize(data?.payload), storage: "supabase", hasSavedRecord: data?.payload != null };
+  return { data: normalize(data?.payload), configuredGoals: configuredGoals(data?.payload), storage: "supabase", hasSavedRecord: data?.payload != null };
 }
 
 export async function saveManualData(next: ManualBusinessData): Promise<ManualDataResult> {
   const payload = normalize(next);
   if (isDemoMode) {
-    writeLocal(payload);
-    return { data: payload, storage: "local", fallbackReason: "Modo demonstração" };
+    const explicitGoals = configuredGoals(next);
+    writeLocal({ ...payload, goals: explicitGoals as ManualBusinessData["goals"] });
+    return { data: payload, configuredGoals: explicitGoals, storage: "local", fallbackReason: "Modo demonstração" };
   }
 
   // Revalida a sessão e o vínculo a cada gravação, inclusive chamadas sem UI.
@@ -142,15 +156,16 @@ export async function saveManualData(next: ManualBusinessData): Promise<ManualDa
     : "Edição operacional bloqueada até a aprovação e configuração das permissões no Supabase.");
   if (!supabase || access.clientId == null || !access.userId) throw new Error("Não foi possível confirmar a autorização de escrita.");
 
-  const expected = { client_id: access.clientId, scope: MANUAL_SCOPE, payload: storagePayload(payload) };
+  const explicitGoals = configuredGoals(next);
+  const expected = { client_id: access.clientId, scope: MANUAL_SCOPE, payload: { ...storagePayload(payload), goals: explicitGoals } };
   const { data, error } = await supabase.from("dashboard_manual_inputs").upsert({
     ...expected, updated_at: new Date().toISOString(),
   }, { onConflict: "client_id,scope" }).select("client_id,scope,payload");
   // Só confirma o formulário/cache depois da representação correta do banco.
   if (error) throw error;
   assertManualWriteConfirmed(data, expected);
-  writeLocal(payload);
-  return { data: payload, storage: "supabase", hasSavedRecord: true };
+  writeLocal({ ...payload, goals: explicitGoals as ManualBusinessData["goals"] });
+  return { data: payload, configuredGoals: explicitGoals, storage: "supabase", hasSavedRecord: true };
 }
 
 export const manualDataKey = ["manual-business-data", CLIENT_SLUG, "commercial-empty-v2"] as const;
@@ -159,6 +174,7 @@ export function useManualData(enabled = true) {
   const query = useQuery({ queryKey: manualDataKey, queryFn: loadManualData, enabled, staleTime: 60_000, retry: 1 });
   return {
     data: query.data?.data ?? (isDemoMode ? demoManualData : defaultManualData),
+    configuredGoals: query.data?.configuredGoals,
     storage: query.data?.storage ?? "local",
     hasSavedRecord: query.data?.hasSavedRecord ?? false,
     fallbackReason: query.data?.fallbackReason,

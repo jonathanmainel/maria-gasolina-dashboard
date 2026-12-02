@@ -1,14 +1,15 @@
-import { Check, Copy, Database, HardDrive, Link2, MonitorPlay, Moon, Printer, Sun } from "lucide-react";
-import { useState } from "react";
+import { Database, HardDrive } from "lucide-react";
+import { useCallback, useState } from "react";
 import { NetworkUnitsPanel } from "../components/NetworkUnitsPanel";
 import { ManualNumbersPanel } from "../components/ui/editable";
-import { Panel } from "../components/ui/primitives";
+import { Segmented } from "../components/ui/primitives";
 import {
-  deliveryToValues, goalFields, goalsToValues, publicationFields, valuesToDelivery, valuesToGoals,
+  deliveryToValues, goalFields, publicationFields, valuesToDelivery, valuesToGoals,
 } from "../lib/manual-fields";
 import { useManualData, useSaveManualData } from "../lib/manual-inputs";
-import { useTheme } from "../theme";
 import { NETWORK_UNITS_IMPORT_READY } from "../lib/network-import-access";
+import { commercialBudget, placeBudgetFronts, validateCommercialBudget } from "../lib/commercial-goals";
+import { money } from "../lib/format";
 import type { CommercialAccess } from "../lib/commercial-access";
 import type { ManualBusinessData } from "../types";
 
@@ -33,24 +34,50 @@ export function ManualStorageNote({ storage, reason, hasSavedRecord = true }: { 
   );
 }
 
-export function SettingsView({ shareUrl, onPresent, access }: { shareUrl: string; onPresent: () => void; access?: CommercialAccess }) {
-  const { data, storage, fallbackReason, hasSavedRecord } = useManualData();
+export function SettingsView({ access }: { access?: CommercialAccess }) {
+  const { data, configuredGoals, storage, fallbackReason, hasSavedRecord } = useManualData();
   const saveManual = useSaveManualData();
-  const [copied, setCopied] = useState(false);
-  const { theme, setTheme } = useTheme();
+  const [category, setCategory] = useState<"places" | "expansion">("places");
+  const [place, setPlace] = useState<"consolidated" | "condominium" | "company" | "gym" | "hospital">("consolidated");
+  const [goalDraft, setGoalDraft] = useState<Record<string, string> | null>(null);
+  const onGoalDraftChange = useCallback((values: Record<string, string> | null) => setGoalDraft(values), []);
 
   const editable = !!access?.canEdit;
   const persist = (patch: Partial<ManualBusinessData>) => {
     if (!editable) return Promise.reject(new Error("Seu perfil não permite editar metas e configurações."));
-    return saveManual.mutateAsync({ ...data, ...patch });
+    return saveManual.mutateAsync({ ...data, goals: (configuredGoals ?? {}) as ManualBusinessData["goals"], ...patch });
   };
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch { /* clipboard bloqueado pelo navegador: o link continua visível para cópia manual */ }
-  };
+  const draftNumbers = goalDraft && Object.fromEntries(Object.entries(goalDraft).flatMap(([key, raw]) => {
+    const value = Number(raw.replace(",", "."));
+    return raw.trim() && Number.isFinite(value) && value >= 0 ? [[key, value]] : [];
+  }));
+  const commercial = goalDraft ? draftNumbers! : data.commercialGoals ?? {};
+  const visibleGoals = goalDraft ? draftNumbers! : configuredGoals ?? {};
+  const budget = commercialBudget(visibleGoals, commercial);
+  const validPercent = commercial.places_percent != null && commercial.places_percent >= 0 && commercial.places_percent <= 100;
+  const frontLabels = { condominium: "Condomínios", company: "Empresas", gym: "Academias", hospital: "Hospitais" };
+  const fields = [
+    { key: "media_budget", label: "Verba mensal total de mídia", kind: "currency" as const, optional: true, group: "Orçamento geral" },
+    { key: "places_percent", label: "Percentual da verba para Places", kind: "decimal" as const, optional: true, group: "Places", hint: "Sugestão inicial: 30% para Places e 70% para Expansão. Confirme ao salvar." },
+    ...goalFields.filter(field => ["leads_condominium", "cpl_condominium"].includes(field.key)).map(field => ({ ...field, optional: true })),
+    ...placeBudgetFronts.flatMap(front => [
+      { key: `${front}_budget`, label: "Verba mensal", kind: "currency" as const, optional: true, group: frontLabels[front] },
+      { key: `${front}_leads`, label: "Meta de leads", optional: true },
+      { key: `${front}_cpl`, label: "Meta de CPL", kind: "currency" as const, optional: true },
+    ]),
+    ...goalFields.filter(field => ["leads_franchise", "cpl_franchise"].includes(field.key)).map((field, index) => ({ ...field, optional: true, ...(index === 0 ? { group: "Expansão" } : {}) })),
+    ...goalFields.filter(field => !["media_budget", "leads_condominium", "cpl_condominium", "leads_franchise", "cpl_franchise"].includes(field.key)).map((field, index) => ({ ...field, optional: true, ...(index === 0 ? { group: "Demais metas" } : {}) })),
+  ];
+  const values = { ...configuredGoals, ...data.commercialGoals };
+  const selectedKeys = category === "expansion" ? ["leads_franchise", "cpl_franchise", "contracts_franchise"] : place === "consolidated" ? ["leads_condominium", "cpl_condominium", "contracts_condominium"] : [`${place}_budget`, `${place}_leads`, `${place}_cpl`];
+  const visibleKeys = ["media_budget", "places_percent", ...selectedKeys, "posts", "stories", "followers_growth"];
+  const selectedBudget = category === "expansion" ? budget?.expansion : place === "consolidated" ? budget?.places : commercial[`${place}_budget`];
+  const selectedLeads = category === "expansion" ? visibleGoals.leads_franchise : place === "consolidated" ? visibleGoals.leads_condominium : commercial[`${place}_leads`];
+  const selectedCpl = category === "expansion" ? visibleGoals.cpl_franchise : place === "consolidated" ? visibleGoals.cpl_condominium : commercial[`${place}_cpl`];
+  const neededCpl = selectedBudget != null && selectedLeads != null && selectedLeads > 0 ? selectedBudget / selectedLeads : null;
+  const leadSum = placeBudgetFronts.reduce((sum, front) => sum + (commercial[`${front}_leads`] ?? 0), 0);
+  const hasLeadTargets = placeBudgetFronts.some(front => commercial[`${front}_leads`] != null);
+
 
   return (
     <div className="view-enter">
@@ -74,9 +101,31 @@ export function SettingsView({ shareUrl, onPresent, access }: { shareUrl: string
           <ManualNumbersPanel
             title="Metas do mês"
             description="Alimentam o ritmo do mês, os anéis e as projeções"
-            fields={goalFields}
-            values={goalsToValues(data.goals)}
-            onSave={(next) => persist({ goals: valuesToGoals(next) })}
+            fields={fields}
+            visibleFieldKeys={visibleKeys}
+            values={values}
+            onDraftChange={onGoalDraftChange}
+            onSave={(next) => {
+              const nextGoals = Object.fromEntries(goalFields.flatMap(field => next[field.key] == null ? [] : [[field.key, next[field.key]]]));
+              const nextCommercial = Object.fromEntries(Object.entries(next).filter(([key]) => !goalFields.some(field => field.key === key)));
+              validateCommercialBudget(nextGoals, nextCommercial);
+              return persist({ goals: valuesToGoals(nextGoals), commercialGoals: nextCommercial });
+            }}
+            summary={<div className="goals-overview">
+              <div className="goals-budget-title">Verba mensal total de mídia: <strong>{money(visibleGoals.media_budget)}</strong></div>
+              <div className="goals-budget-bar" role="img" aria-label={!validPercent ? "Distribuição de verba não definida" : `Places ${commercial.places_percent}% e Expansão ${100 - commercial.places_percent!}%`}>
+                {validPercent && <><span style={{ width: `${commercial.places_percent}%`, background: "var(--gold)" }} /><span style={{ width: `${100 - commercial.places_percent!}%`, background: "var(--red)" }} /></>}
+              </div>
+              <p className="manual-foot">Places: {budget ? money(budget.places) : "—"} · {!validPercent ? "—" : `${commercial.places_percent}%`} &nbsp; | &nbsp; Expansão: {budget ? money(budget.expansion) : "—"} · {!validPercent ? "—" : `${100 - commercial.places_percent!}%`}</p>
+              {commercial.places_percent != null && !validPercent && <p className="manual-error" role="alert">O percentual de Places deve estar entre 0% e 100%.</p>}
+              {commercial.places_percent == null && <p className="manual-foot">Sugestão inicial não confirmada: 30% para Places e 70% para Expansão.</p>}
+              <div className="commercial-selection goals-selector">
+                <Segmented value={category} onChange={setCategory} options={[{ id: "places", label: "Places" }, { id: "expansion", label: "Expansão" }]} />
+                {category === "places" && <label className="sales-front-select" htmlFor="goals-place">Frente comercial<select id="goals-place" value={place} onChange={event => setPlace(event.target.value as typeof place)}><option value="consolidated">Places — Consolidado</option>{placeBudgetFronts.map(front => <option key={front} value={front}>{frontLabels[front]}</option>)}</select></label>}
+              </div>
+              <p className="manual-foot">Verba mensal atribuída: <strong>{money(selectedBudget)}</strong> · CPL necessário para atingir a meta de leads: <strong>{money(neededCpl)}</strong>{neededCpl != null && selectedCpl != null && neededCpl < selectedCpl ? " · inferior ao CPL máximo" : ""}</p>
+              {category === "places" && <div className="manual-foot"><p>Verba total de Places: {budget ? money(budget.places) : "—"} · Distribuída: {budget ? money(budget.distributed) : "—"} · Disponível: {budget ? money(budget.remaining) : "—"}</p><p>Metas individuais de leads: {hasLeadTargets ? leadSum : "—"}{!placeBudgetFronts.every(front => commercial[`${front}_leads`] != null) ? " · distribuição incompleta" : ""}{visibleGoals.leads_condominium != null && hasLeadTargets && leadSum !== visibleGoals.leads_condominium ? " · diferente da meta consolidada" : ""}</p>{budget && budget.remaining < 0 && <p role="alert">A soma das verbas das subcategorias supera a verba de Places. Ajuste os valores antes de salvar.</p>}</div>}
+            </div>}
             saveLabel="Salvar metas"
             readOnly={!editable}
           />
@@ -99,25 +148,6 @@ export function SettingsView({ shareUrl, onPresent, access }: { shareUrl: string
         <div className="panel-stack">
           <fieldset disabled={!NETWORK_UNITS_IMPORT_READY || !editable} aria-label="Importação da base de unidades" style={{ margin: 0, padding: 0, border: 0, minWidth: 0 }}><NetworkUnitsPanel /></fieldset>
           {!NETWORK_UNITS_IMPORT_READY && <p className="commercial-access-note" role="status">Importação de unidades indisponível até a homologação específica deste serviço.</p>}
-          <Panel title="Compartilhar visualização somente leitura" description="Link para pessoas já autorizadas a acessar este dashboard" noTilt>
-            <div className="share-box">
-              <code>{shareUrl}</code>
-              <button type="button" className="secondary-button" onClick={() => void copy()}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? "Copiado" : "Copiar link"}</button>
-            </div>
-            <p style={{ margin: "10px 0 0", color: "var(--muted)", fontSize: 11 }}><Link2 size={12} style={{ verticalAlign: -2 }} /> O link abre a interface sem controles de edição. O login com uma conta autorizada continua obrigatório.</p>
-          </Panel>
-          <Panel title="Apresentação e exportação" noTilt>
-            <div style={{ display: "grid", gap: 10 }}>
-              <button type="button" className="primary-button" onClick={onPresent}><MonitorPlay size={15} />Abrir modo apresentação (TV)</button>
-              <button type="button" className="secondary-button" onClick={() => window.print()}><Printer size={15} />Exportar relatório em PDF</button>
-            </div>
-          </Panel>
-          <Panel title="Aparência" noTilt>
-            <div className="seg" style={{ width: "100%", display: "flex" }}>
-              <button type="button" className={theme === "dark" ? "active" : ""} style={{ flex: 1 }} onClick={() => setTheme("dark")}><Moon size={13} style={{ verticalAlign: -2, marginRight: 6 }} />Escuro premium</button>
-              <button type="button" className={theme === "light" ? "active" : ""} style={{ flex: 1 }} onClick={() => setTheme("light")}><Sun size={13} style={{ verticalAlign: -2, marginRight: 6 }} />Claro</button>
-            </div>
-          </Panel>
         </div>
       </div>
     </div>

@@ -56,7 +56,7 @@ describe("registros por frente, natureza e período",()=>{
  it("tempos e ticket opcionais permanecem desconhecidos sem bloquear contagens válidas",()=>{
   const input={stages:snapshot("company").stages,stage_days:{}};
   expect(validCommercialValues("company","snapshot",input)).toBe(true);
-  const crm=buildCrmSummary("company",input,null,{rows:[]});expect(crm.avg_cycle_days).toBeNull();expect(crm.avg_ticket).toBeNull();expect(crm.stages[0].avg_days).toBeNull();expect(crm.open_opportunities).toBe(21);
+  const crm=buildCrmSummary("company",input,null,{rows:[]});expect(crm.avg_cycle_days).toBeNull();expect(crm.avg_ticket).toBeNull();expect(crm.stages[0].avg_days).toBeNull();expect(crm.open_opportunities).toBe(20);
  });
  it("zero informado continua sendo um registro conhecido",()=>{
   const zero=row("company","result");zero.payload.values={contracts_closed:0,revenue:0};expect(decodeCommercialRows([zero],range).company.result).toEqual({contracts_closed:0,revenue:0});
@@ -64,7 +64,7 @@ describe("registros por frente, natureza e período",()=>{
  it("não deriva contratos do estoque nem soma Implantação ao pipeline aberto",()=>{
   const input=snapshot("company");input.stages.contract=99;input.stages.implementation=900;
   const crm=buildCrmSummary("company",input,{contracts_closed:3,revenue:36000},{rows:[]});
-  expect(crm.contracts).toBe(3);expect(crm.open_opportunities).toBe(21);expect(crm.avg_cycle_days).toBe(9);expect(crm.avg_ticket).toBe(12000);
+  expect(crm.contracts).toBe(3);expect(crm.open_opportunities).toBe(20);expect(crm.avg_cycle_days).toBe(9);expect(crm.avg_ticket).toBe(12000);
  });
 });
 describe("prévia e permissões",()=>{

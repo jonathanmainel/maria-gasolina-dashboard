@@ -41,22 +41,22 @@ describe('viewport presentation pagination',()=>{
   it('preserves Meta ranking and exposes all selected creatives exactly once',()=>{
     const creatives=Array.from({length:9},(_,i)=>({id:String(i),front:'franchise',channel:'meta_ads',leads:9-i}) as Creative);
     const pages=presentationSlides(creatives,1366,768).filter(s=>s.kind==='creatives');
-    expect(pages.map(p=>[p.offset,p.count])).toEqual([[0,3],[3,3],[6,3]]);
-    expect(presentationSlides(creatives,800,600).filter(s=>s.kind==='creatives')).toHaveLength(5);
+    expect(pages.map(p=>[p.offset,p.count])).toEqual([[0,3],[3,3]]);
+    expect(presentationSlides(creatives,800,600).filter(s=>s.kind==='creatives')).toHaveLength(3);
   });
 });
 
 
-it("pagina cada tipo até nove e mantém a categoria ao redimensionar",()=>{
+it("pagina cada tipo até seis e mantém a categoria ao redimensionar",()=>{
   const ads=(["video","image"] as const).flatMap(type=>Array.from({length:11},(_,i)=>({id:`${type}-${i}`,front:"franchise",channel:"meta_ads",format:type,leads:100-i}) as Creative));
   const mobile=presentationSlides(ads,390,844),desktop=presentationSlides(ads,3840,2160);
   for(const category of ["video","static"] as const) {
     const pages=desktop.filter(s=>s.kind==="creatives"&&s.category===category);
-    expect(pages.map(p=>p.offset)).toEqual([0,3,6]);
-    const active=mobile.find(s=>s.kind==="creatives"&&s.category===category&&s.offset===7)!;
+    expect(pages.map(p=>p.offset)).toEqual([0,3]);
+    const active=mobile.find(s=>s.kind==="creatives"&&s.category===category&&s.offset===5)!;
     const target=desktop[presentationSlideIndex(desktop,active)];
     expect(target.category).toBe(category);
-    expect(target.offset).toBe(6);
+    expect(target.offset).toBe(3);
   }
   expect(presentationSlides([],3840,2160).some(s=>s.kind==="creatives")).toBe(false);
 });

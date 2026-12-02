@@ -5,7 +5,7 @@ import { CampaignTable } from "../components/CampaignTable";
 import { ChartTip, Kpi, Panel, Segmented } from "../components/ui/primitives";
 import type { ChannelFilter } from "../lib/detail-rows";
 import { commercialFronts, isPlaceFront, placeFrontIds, type PlaceFront } from "../lib/fronts";
-import { integer, money, shortDate } from "../lib/format";
+import { conversionCount, money, shortDate } from "../lib/format";
 import { comparablePlaceSeries, comparisonStatusLabel, getPlaceComparisonSnapshot, type PlaceComparisonSnapshot } from "../lib/place-comparison";
 import { useChartColors, type DashboardData } from "../lib/use-dashboard";
 import type { DateRange } from "../types";
@@ -52,7 +52,7 @@ export function PlaceComparisonView({ origin, data, range, channelFilter, onChan
     <div className="place-comparison-kpis">
       {([
         { label: "Investimento", key: "spend", format: money, icon: Wallet },
-        { label: "Leads", key: "leads", format: integer, icon: Target },
+        { label: "Leads", key: "leads", format: conversionCount, icon: Target },
         { label: "CPL", key: "cpl", format: money, icon: Zap },
       ] as const).map((metric) => <div className="place-comparison-pair" key={metric.key}>
         {[a, b].map((snapshot, index) => <div key={index} role="group" aria-label={`${metric.label} · Frente ${index === 0 ? "A" : "B"} · ${name(snapshot.front)}`}>
@@ -79,7 +79,7 @@ export function ComparisonEvolution({ first, second }: { first: PlaceComparisonS
     {!series.length ? <div className="empty-state">A comparação temporal será exibida quando houver duas séries disponíveis com a mesma cobertura de datas.</div> : <>
       <div className="chart-box h-320"><ResponsiveContainer width="100%" height="100%"><LineChart data={series}>
         <CartesianGrid stroke={colors.grid} vertical={false} /><XAxis dataKey="date" tickFormatter={shortDate} tick={{ fill: colors.tick, fontSize: 11 }} tickLine={false} axisLine={false} /><YAxis allowDecimals={false} tick={{ fill: colors.tick, fontSize: 11 }} tickLine={false} axisLine={false} />
-        <Tooltip content={<ChartTip format={integer} />} />
+        <Tooltip content={<ChartTip format={conversionCount} />} />
         <Line type="linear" dataKey="a" name={commercialFronts[first.front].short} stroke={colors.gold} dot={false} connectNulls={false} />
         <Line type="linear" dataKey="b" name={commercialFronts[second.front].short} stroke={colors.sky} dot={false} connectNulls={false} />
       </LineChart></ResponsiveContainer></div>

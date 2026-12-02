@@ -1,5 +1,4 @@
-import { eachDayOfInterval, format, parseISO } from "date-fns";
-import type { Channel, DateRange } from "../types";
+import type { Channel } from "../types";
 
 export const organicChannelLabels = {
   "Organic Search": "Busca orgânica",
@@ -75,10 +74,4 @@ export function summarizeOrganic(rows: OrganicAcquisitionDay[]) {
   }
   const channelLabels = [...channels].sort().map((channel) => organicChannelLabels[channel]);
   return { days, total, channelLabels };
-}
-
-export function historyDates(range: DateRange): string[] {
-  return eachDayOfInterval({ start: parseISO(range.start), end: parseISO(range.end) })
-    .reverse()
-    .map((date) => format(date, "yyyy-MM-dd"));
 }

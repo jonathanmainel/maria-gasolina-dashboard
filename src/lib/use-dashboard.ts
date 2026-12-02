@@ -6,43 +6,53 @@ import { useCommercialData } from "./commercial-data";
 import { commercialFronts } from "./fronts";
 import { isDemoMode } from "./api";
 import { useManualData } from "./manual-inputs";
-import { byFront, inRange, organicSummary, previousRange, totals } from "./metrics";
+import { byFront, byPlaces, inRange, organicSummary, totals } from "./metrics";
+import { comparisonPeriod } from "./reporting-period";
 import { useTheme } from "../theme";
-import type { DateRange, Front, CommercialFront, CrmSummary, FrontDaily, OrganicDaily } from "../types";
+import type { DateRange, CommercialFront, CrmSummary, FrontDaily, OrganicDaily } from "../types";
 
-export function useDashboard(range: DateRange, enabled = true) {
+export function useDashboard(range: DateRange, enabled = true, prev = comparisonPeriod(range).previous) {
   // A chave inclui o intervalo inteiro: trocar o período descarta o cache antigo
   // em vez de reaproveitá-lo, então nenhum card fica exibindo o período anterior
   // enquanto o novo carrega. Todas as telas leem deste mesmo hook, o que garante
   // que card, gráfico e tabela estejam sempre no mesmo intervalo.
-  const fronts = useQuery({ queryKey: ["fronts", range.start, range.end], queryFn: () => getFrontData(range), enabled, refetchInterval: 5 * 60 * 1000 });
+  const fronts = useQuery({ queryKey: ["fronts", range.start, range.end, prev.start, prev.end], queryFn: () => getFrontData(range, prev), enabled, refetchInterval: 5 * 60 * 1000 });
   const organic = useQuery({ queryKey: ["organic", range.start, range.end], queryFn: () => getOrganic(range), enabled });
   const manual = useManualData(enabled);
   const commercial = useCommercialData(range, enabled);
-  const prev = useMemo(() => previousRange(range), [range]);
 
   const computed = useMemo(() => {
     const daily: FrontDaily[] = fronts.data?.daily ?? [];
-    const cur = inRange(daily, range);
-    const before = inRange(daily, prev);
+    const attributed = daily.filter(row => row.front !== "unclassified");
+    const cur = inRange(attributed, range);
+    const before = inRange(attributed, prev);
     const org: OrganicDaily[] = organic.data?.daily ?? [];
     const orgCur = org.filter((r) => r.date >= range.start && r.date <= range.end);
     const orgPrev = org.filter((r) => r.date >= prev.start && r.date <= prev.end);
-    const front = (f: Front) => ({ current: totals(byFront(cur, f)), previous: totals(byFront(before, f)), rows: byFront(cur, f), prevRows: byFront(before, f) });
+    const bundle = (rows: FrontDaily[], prevRows: FrontDaily[]) => ({ current: totals(rows), previous: totals(prevRows), rows, prevRows });
+    const front = (f: CommercialFront) => bundle(byFront(cur, f), byFront(before, f));
     const crm = Object.fromEntries(Object.values(commercialFronts).map(({ id }) => {
       const entry = commercial.entries[id];
-      const rows = id === "franchise" || id === "condominium" ? byFront(cur, id) : [];
+      const rows = byFront(cur, id);
       const origin = isDemoMode ? "example" as const : "manual" as const;
       return [id, { ...buildCrmSummary(id, entry.snapshot, entry.result, { rows }), snapshot_origin: entry.snapshot ? origin : "unavailable", results_origin: entry.result ? origin : "unavailable", snapshot_updated_at: entry.snapshotUpdatedAt, results_updated_at: entry.resultUpdatedAt, results_period: entry.result ? range : null }];
     })) as Record<CommercialFront, CrmSummary>;
     return {
       current: cur,
+      paidRows: inRange(daily, range),
       previous: before,
       all: { current: totals(cur), previous: totals(before) },
       franchise: front("franchise"),
       condominium: front("condominium"),
+      company: front("company"),
+      gym: front("gym"),
+      hospital: front("hospital"),
+      places: bundle(byPlaces(cur), byPlaces(before)),
       campaigns: fronts.data?.campaigns ?? [],
       creatives: fronts.data?.creatives ?? [],
+      diagnostics: fronts.data?.diagnostics,
+      placesCampaigns: fronts.data?.placesCampaigns ?? [],
+      classifiedAds: fronts.data?.classifiedAds,
       unclassified: fronts.data?.unclassified ?? { campaigns: [], spend: 0, leads: 0 },
       paidOrigin: fronts.data?.origin ?? "demo",
       organicRows: orgCur,
@@ -56,16 +66,18 @@ export function useDashboard(range: DateRange, enabled = true) {
       commercial,
       delivery: manual.data.delivery,
       goals: manual.data.goals,
+      configuredGoals: manual.configuredGoals,
+      commercialGoals: manual.data.commercialGoals,
       manualStorage: manual.storage,
       manualSettingsSaved: manual.hasSavedRecord,
     };
-  }, [fronts.data, organic.data, manual.data, manual.storage, manual.hasSavedRecord, commercial.entries, commercial.access, commercial.isLoading, commercial.isError, range, prev]);
+  }, [fronts.data, organic.data, manual.data, manual.configuredGoals, manual.storage, manual.hasSavedRecord, commercial.entries, commercial.access, commercial.isLoading, commercial.isError, range, prev]);
 
   return {
     ...computed,
     prevRange: prev,
     isLoading: fronts.isLoading || organic.isLoading || manual.isLoading,
-    isError: fronts.isError || organic.isError,
+    isError: fronts.isLoadingError || organic.isLoadingError,
     error: (fronts.error ?? organic.error) as Error | null,
     // View state follows its own existing read query, without changing fetches,
     // permissions, cache keys or synchronization schedules.
