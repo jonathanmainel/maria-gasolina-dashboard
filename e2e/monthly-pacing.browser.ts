@@ -154,6 +154,7 @@ test("comparison references are rendered across views and only MTD renders pacin
   await page.getByRole("button", { name: "Sair da apresentação" }).click();
   await page.getByRole("button", { name: "Metas e ajustes", exact: true }).click();
   await expect(page.getByText("Meta de leads de Places", { exact: true }).locator("..", { hasText: "200" })).toBeVisible();
+  await page.getByRole("tab", { name: "Expansão", exact: true }).click();
   await expect(page.getByText("Meta de leads de Expansão", { exact: true }).locator("..", { hasText: "42" })).toBeVisible();
   expect(state.writes).toEqual([]);
   expect(state.blocked).toEqual([]);
