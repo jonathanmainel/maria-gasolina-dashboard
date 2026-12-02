@@ -1,7 +1,6 @@
 import { ChevronLeft, ChevronRight, Clapperboard, Film, GalleryHorizontalEnd, Images, Pause, Play, X, Zap } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { lazy, Suspense } from "react";
-const BrazilMap = lazy(() => import("../components/three/BrazilMap").then((m) => ({ default: m.BrazilMap })));
+import { NetworkMap } from "../components/NetworkMap";
 import { AnimatedNumber, Funnel, Kpi, Pacing } from "../components/ui/primitives";
 import { MonthlyPacing } from "../components/MonthlyPacing";
 import type { PaidPacingState } from "../lib/use-paid-pacing-coverage";
@@ -11,7 +10,7 @@ import { compact, conversionCount, integer, money, percent, shortDate } from "..
 import { commercialBudget } from "../lib/commercial-goals";
 import { monthlyProjection } from "../lib/monthly-pacing";
 import { monthProgress } from "../lib/metrics";
-import { toMapCities, useNetworkUnits } from "../lib/network-units";
+import { useNetworkUnits } from "../lib/network-units";
 import { frontMeta, type DashboardData } from "../lib/use-dashboard";
 import type { CommercialFront, DateRange, Front } from "../types";
 import { CreativeCard } from "./FrontView";
@@ -120,7 +119,6 @@ function ExecutiveSlide({ data }: { data: DashboardData }) {
   // Mesma fonte do hero da Visão executiva. Na TV o mapa simplesmente não
   // aparece se a base não carregar, sem derrubar o resto do slide.
   const network = useNetworkUnits();
-  const mapCities = useMemo(() => (network.data ? toMapCities(network.data) : []), [network.data]);
   return (
     <div className="presentation-executive">
       <div className="presentation-stack">
@@ -130,7 +128,7 @@ function ExecutiveSlide({ data }: { data: DashboardData }) {
           <Kpi label="Custo por lead" value={data.all.current.cpl} previous={data.all.previous.cpl} format={money} accent="green" lowerIsBetter />
           <Kpi label="Novos seguidores" value={organicAvailable ? data.instagram.current.new_followers + data.facebook.current.new_followers : null} previous={organicAvailable && data.organicPrevRows?.length ? data.instagram.previous.new_followers + data.facebook.previous.new_followers : null} format={integer} accent="violet" hideDelta={!organicAvailable} foot={organicAvailable ? undefined : "Integração orgânica pendente"} />
         </div>
-        <section className="panel hero" style={{ minHeight: 0 }}>{mapCities.length > 0 && <Suspense fallback={null}><BrazilMap cities={mapCities} /></Suspense>}<div className="hero-copy"><span className="eyebrow"><i style={{ background: "var(--red)" }} />Rede em expansão</span><h2>Onde a Maria Gasolina já está</h2></div></section>
+        <section className="panel hero" style={{ minHeight: 0 }}>{network.data && network.data.cities.length > 0 && <NetworkMap cities={network.data.cities} />}<div className="hero-copy"><span className="eyebrow"><i style={{ background: "var(--red)" }} />Rede em expansão</span><h2>Onde a Maria Gasolina já está</h2></div></section>
       </div>
 
     </div>
