@@ -6,27 +6,27 @@ import { NETWORK_UNITS_IMPORT_READY } from "./network-import-access";
 // Importação da base de unidades
 //
 // A Edge Function `import-network-units` recebe linhas já estruturadas nas
-// cinco colunas canônicas — não o arquivo bruto. O parsing do XLSX acontece
-// aqui, no navegador, e o que sobe é JSON.
+// informações geográficas estruturadas — não o arquivo bruto. A leitura ocorre
+// no navegador; o endereço é usado para resolver geografia e não é armazenado.
 //
 // Autenticação: `supabase.functions.invoke` usa o access token da sessão atual.
 // Nenhum token é lido, guardado ou pedido ao usuário, e a função recusa com
 // `UNAUTHENTICATED` sem sessão válida.
 //
-// Segurança: nenhuma escrita direta em tabela. A função valida, deduplica,
-// resolve geografia e troca o snapshot dentro do contrato que já existe.
+// Segurança: nenhuma escrita direta em tabela. A função valida permissões,
+// resolve geografia e troca o snapshot após confirmação de uma prévia atual.
 // ---------------------------------------------------------------------------
 
 export const IMPORT_FUNCTION = "import-network-units";
 
 /** Extensões aceitas pelo seletor de arquivo. Qualquer outra é recusada antes do parsing. */
-export const ACCEPTED_EXTENSIONS = [".xlsx", ".xls"] as const;
+export const ACCEPTED_EXTENSIONS = [".xlsx", ".xls", ".csv"] as const;
 export const ACCEPT_ATTRIBUTE = ACCEPTED_EXTENSIONS.join(",");
 
 export const REQUIRED_COLUMNS = ["unit_name", "neighborhood", "city", "state", "postal_code"] as const;
 export type RequiredColumn = (typeof REQUIRED_COLUMNS)[number];
 
-export type ImportRow = Record<RequiredColumn, string>;
+export type ImportRow = Record<RequiredColumn, string> & { address?: string; force_unresolved?: boolean };
 
 export interface ImportIssue {
   row: number | null;
@@ -56,6 +56,12 @@ export interface ImportResponse {
   database_write_performed?: boolean;
   snapshot_replaced?: boolean;
   import_id?: number;
+  preview_hash?: string;
+  current_import_id?: number | null;
+  resolved_rows?: number;
+  total_cities?: number;
+  total_states?: number;
+  distribution?: { state: string; count: number }[];
 }
 
 export interface ParsedWorkbook {
@@ -151,15 +157,18 @@ function postalCodeToText(value: Cell): string {
  */
 export function findHeaderRow(grid: Cell[][]): number {
   const limit = Math.min(grid.length, 10);
+  let singleColumn = -1;
   for (let index = 0; index < limit; index += 1) {
     const matched = new Set(
       (grid[index] ?? [])
         .map((cell) => matchColumn(cellToText(cell)))
         .filter((column): column is RequiredColumn => column !== null),
     );
-    if (matched.size >= 2) return index;
+    const geographic = ["city", "state", "postal_code"].filter(column => matched.has(column as RequiredColumn)).length;
+    if (geographic >= 2) return index;
+    if (geographic === 1 && singleColumn === -1) singleColumn = index;
   }
-  return -1;
+  return singleColumn;
 }
 
 /**
@@ -171,7 +180,7 @@ export function findHeaderRow(grid: Cell[][]): number {
  * para não virarem "linha inválida" por um resto de formatação da planilha.
  * Exportada separada do parsing do arquivo para poder ser testada sem XLSX.
  */
-export function rowsFromGrid(grid: Cell[][]): { rows: ImportRow[]; ignoredHeaders: string[] } {
+export function rowsFromGrid(grid: Cell[][], preserveEmpty = false): { rows: ImportRow[]; ignoredHeaders: string[] } {
   const headerIndex = findHeaderRow(grid);
   if (headerIndex === -1) {
     throw new WorkbookError("MISSING_COLUMNS", "Não encontramos a linha de cabeçalho da planilha.", [...REQUIRED_COLUMNS]);
@@ -195,12 +204,12 @@ export function rowsFromGrid(grid: Cell[][]): { rows: ImportRow[]; ignoredHeader
     columnAt.set(index, column);
   });
 
-  const missing = REQUIRED_COLUMNS.filter((column) => !taken.has(column));
-  if (missing.length > 0) {
+  const addressIndex = headerRow.findIndex(cell => ["endereco", "endereco completo"].includes(normalizeHeader(cellToText(cell))));
+  if (!taken.has("city") && !taken.has("state") && !taken.has("postal_code") && addressIndex < 0) {
     throw new WorkbookError(
       "MISSING_COLUMNS",
-      `A planilha não tem ${missing.map((column) => COLUMN_LABELS[column]).join(", ")}.`,
-      missing,
+      "A planilha precisa conter Cidade, UF, CEP ou endereço.",
+      ["city", "state", "postal_code"],
     );
   }
 
@@ -209,9 +218,14 @@ export function rowsFromGrid(grid: Cell[][]): { rows: ImportRow[]; ignoredHeader
     const cells = grid[index] ?? [];
     const row: ImportRow = { unit_name: "", neighborhood: "", city: "", state: "", postal_code: "" };
     columnAt.forEach((column, position) => {
+      if (column === "unit_name" || column === "neighborhood") return;
       row[column] = column === "postal_code" ? postalCodeToText(cells[position]) : cellToText(cells[position]);
     });
-    if (REQUIRED_COLUMNS.every((column) => row[column] === "")) continue;
+    if (!row.postal_code && addressIndex >= 0) {
+      row.postal_code = cellToText(cells[addressIndex]).match(/\b\d{5}-\d{3}\b|\b\d{8}\b/u)?.[0] ?? "";
+    }
+    if (addressIndex >= 0) row.address = cellToText(cells[addressIndex]);
+    if (!preserveEmpty && cells.every(cell => cellToText(cell) === "")) continue;
     rows.push(row);
   }
 
@@ -244,8 +258,24 @@ export async function parseUnitsWorkbook(file: File): Promise<ParsedWorkbook> {
     sheetName = workbook.SheetNames[0] ?? "";
     const sheet = sheetName ? workbook.Sheets[sheetName] : undefined;
     if (!sheet) throw new Error("planilha sem abas");
-    grid = utils.sheet_to_json<Cell[]>(sheet, { header: 1, blankrows: false, raw: true, defval: null });
-  } catch {
+    const info = workbook.Sheets["Instruções"];
+    const exportedCount = info?.A7?.v === "Quantidade exportada" ? info?.B7?.v : undefined;
+    const isExport = Number.isInteger(exportedCount) && exportedCount >= 0 && exportedCount <= 5000;
+    grid = utils.sheet_to_json<Cell[]>(sheet, { header: 1, blankrows: Boolean(isExport), raw: true, defval: null });
+    if (isExport) {
+      if (grid.slice(exportedCount + 1).some(row => row.some(cell => cellToText(cell) !== ""))) {
+        throw new WorkbookError("UNREADABLE_FILE", "A exportação contém linhas adicionais. Use o modelo para incluir novas localizações.");
+      }
+      grid = Array.from({ length: exportedCount + 1 }, (_, index) => grid[index] ?? []);
+      const result = rowsFromGrid(grid, true);
+      result.rows.forEach((row, index) => {
+        const n = index + 10;
+        if (info?.[`E${n}`]?.v === index && cellToText(info?.[`F${n}`]?.v) === row.city && cellToText(info?.[`G${n}`]?.v) === row.state && cellToText(info?.[`H${n}`]?.v) === row.postal_code) row.force_unresolved = true;
+      });
+      return { filename: file.name, sheetName, ...result };
+    }
+  } catch (error) {
+    if (error instanceof WorkbookError) throw error;
     throw new WorkbookError("UNREADABLE_FILE", "Não foi possível ler a planilha. Confirme que o arquivo não está corrompido.");
   }
 
@@ -286,6 +316,8 @@ export interface ImportRequest {
   filename: string;
   rows: ImportRow[];
   dryRun: boolean;
+  previewHash?: string;
+  expectedImportId?: number | null;
 }
 
 /**
@@ -296,12 +328,12 @@ export interface ImportRequest {
  * falha de rede, é resultado, então o corpo é devolvido em vez de lançar. Só o
  * que não tem corpo interpretável vira exceção.
  */
-export async function importNetworkUnits({ filename, rows, dryRun }: ImportRequest): Promise<ImportResponse> {
+export async function importNetworkUnits({ filename, rows, dryRun, previewHash, expectedImportId }: ImportRequest): Promise<ImportResponse> {
   // A trava também vale para chamadas diretas ou controles reativados no DOM.
   if (!NETWORK_UNITS_IMPORT_READY) throw new Error("Importação de unidades indisponível até a homologação específica deste serviço.");
   if (!supabase) throw new Error("A conexão com o Supabase ainda não foi configurada.");
   const { data, error } = await supabase.functions.invoke(IMPORT_FUNCTION, {
-    body: { client_slug: CLIENT_SLUG, filename, dry_run: dryRun, rows },
+    body: { client_slug: CLIENT_SLUG, filename, dry_run: dryRun, rows, preview_hash: previewHash, expected_import_id: expectedImportId },
   });
 
   if (error) {
@@ -336,6 +368,9 @@ export function importErrorLabel(code: string | null | undefined): string {
     case "PAYLOAD_TOO_LARGE": return "A planilha passa do tamanho aceito pela importação.";
     case "UNAUTHENTICATED": return "Sua sessão expirou. Entre novamente para importar.";
     case "CLIENT_FORBIDDEN": return "Sua conta não tem permissão para alterar esta base.";
+    case "STALE_PREVIEW": return "A base ou a planilha mudou. Valide a planilha novamente.";
+    case "UNRESOLVED_GEOGRAPHY": return "Localização pendente: confira cidade e UF.";
+    case "GEOGRAPHY_CONFLICT": return "Cidade ou UF diverge do endereço informado.";
     case "SNAPSHOT_REPLACE_FAILED": return "A validação passou, mas a gravação falhou. A base anterior foi preservada.";
     case "IMPORT_AUDIT_WRITE_FAILED": return "Não foi possível registrar a importação. Nada foi alterado.";
     default: return "A importação não pôde ser concluída.";

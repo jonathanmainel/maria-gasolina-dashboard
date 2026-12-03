@@ -126,7 +126,7 @@ describe("hero da rede com dados reais", () => {
     expect(headquarters).toHaveLength(1);
     expect(headquarters[0].textContent).toContain("Campinas 38");
     // Leitura acessível: a sede é anunciada como sede, não só pelo dourado.
-    expect(screen.getByText(/Campinas · SP · Sede: 38 unidades/)).not.toBeNull();
+    expect(screen.getByText(/Campinas · SP · Sede: 38 localizações/)).not.toBeNull();
   });
 
   it("não fala mais em leads, praças em negociação nem em 147 unidades", async () => {
@@ -142,13 +142,13 @@ describe("hero da rede com dados reais", () => {
     expect(text).not.toMatch(/apontam/i);
     // A legenda tem só sede e unidades: nada de azul.
     const legend = container.querySelector(".hero-legend")!;
-    expect([...legend.querySelectorAll("span")].map((node) => node.textContent)).toEqual(["Sede", "Unidades"]);
+    expect([...legend.querySelectorAll("span")].map((node) => node.textContent)).toEqual(["Sede", "Localizações"]);
   });
 
   it("usa a copy da rede real no lugar da antiga", async () => {
     rpcResolves(snapshot);
     render(<NetworkHero />, { wrapper });
-    expect(screen.getByText("Onde a Maria Gasolina já está")).not.toBeNull();
+    expect(screen.getByText("Localizações cadastradas")).not.toBeNull();
     expect(screen.getByText("Rede em expansão")).not.toBeNull();
   });
 
@@ -157,7 +157,7 @@ describe("hero da rede com dados reais", () => {
     const { container } = render(<NetworkHero />, { wrapper });
 
     expect(container.querySelector(".panel.hero")).not.toBeNull();
-    expect(screen.getByText("Onde a Maria Gasolina já está")).not.toBeNull();
+    expect(screen.getByText("Localizações cadastradas")).not.toBeNull();
     expect(screen.getByRole("status").textContent).toMatch(/Carregando/);
     expect(screen.queryByTestId("map")).toBeNull();
   });
@@ -179,7 +179,7 @@ describe("hero da rede com dados reais", () => {
     expect(text).not.toContain("101");
     // O bloco continua sendo o hero: a Visão executiva não quebra em volta.
     expect(container.querySelector(".panel.hero")).not.toBeNull();
-    expect(screen.getByText("Onde a Maria Gasolina já está")).not.toBeNull();
+    expect(screen.getByText("Localizações cadastradas")).not.toBeNull();
   });
 
   it("avisa quando a base está vazia, sem desenhar mapa", async () => {
@@ -190,7 +190,7 @@ describe("hero da rede com dados reais", () => {
     });
     render(<NetworkHero />, { wrapper });
 
-    await waitFor(() => expect(screen.getByText("Nenhuma unidade importada ainda.")).not.toBeNull());
+    await waitFor(() => expect(screen.getByText("Nenhuma localização importada ainda.")).not.toBeNull());
     expect(screen.queryByTestId("map")).toBeNull();
   });
 

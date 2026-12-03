@@ -1,6 +1,6 @@
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "@supabase/supabase-js";
-import { buildMunicipalityIndex, prepareImport } from "./domain.ts";
+import { buildMunicipalityIndex, normalizePostalCode, prepareImport } from "./domain.ts";
 import {
   GEOGRAPHY_SOURCE,
   MUNICIPALITIES,
@@ -22,6 +22,8 @@ interface ImportRequest {
   filename?: unknown;
   dry_run?: unknown;
   rows?: unknown;
+  expected_import_id?: unknown;
+  preview_hash?: unknown;
 }
 
 function json(body: Record<string, unknown>, status = 200): Response {
@@ -42,7 +44,29 @@ function primaryErrorCode(result: ReturnType<typeof prepareImport>): string {
   return result.error_code ?? result.errors[0]?.code ?? "VALIDATION_FAILED";
 }
 
-Deno.serve(async (req: Request) => {
+async function resolvePostalOnly(rows: unknown): Promise<unknown> {
+  if (!Array.isArray(rows)) return rows;
+  const eligible = rows.filter(row => row && typeof row === "object" && !row.city && !row.state && typeof row.postal_code === "string" && /^\d{8}$/.test(normalizePostalCode(row.postal_code)));
+  const codes = [...new Set<string>(eligible.map(row => normalizePostalCode(row.postal_code)))];
+  // ViaCEP prohibits mass validation. Leave larger sets pending rather than send a bulk job.
+  if (codes.length > 20) return rows;
+  const found = new Map<string, { city: string; state: string }>();
+  await Promise.all(codes.map(async code => {
+    try {
+      const response = await fetch(`https://viacep.com.br/ws/${code}/json/`, { signal: AbortSignal.timeout(4000) });
+      if (!response.ok) return;
+      const value = await response.json();
+      if (typeof value.localidade === "string" && typeof value.uf === "string" && !value.erro) found.set(code, { city: value.localidade, state: value.uf });
+    } catch { /* Unavailable lookups remain pending. */ }
+  }));
+  return rows.map(row => {
+    if (!row || typeof row !== "object" || row.city || row.state || typeof row.postal_code !== "string") return row;
+    const resolved = found.get(normalizePostalCode(row.postal_code));
+    return resolved ? { ...row, ...resolved } : row;
+  });
+}
+
+export async function handleRequest(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: CORS_HEADERS });
   }
@@ -128,7 +152,34 @@ Deno.serve(async (req: Request) => {
     return json({ ok: false, error_code: "CLIENT_FORBIDDEN" }, 403);
   }
 
-  const prepared = prepareImport(body.rows, MUNICIPALITY_INDEX);
+  // A client visible through RLS does not imply permission to replace its data.
+  // Check the current membership with the user's token before any privileged write.
+  const { data: membership, error: membershipError } = await userClient
+    .from("dashboard_client_users")
+    .select("role")
+    .eq("client_id", client.id)
+    .eq("user_id", userData.user.id)
+    .maybeSingle();
+  if (membershipError) {
+    return json({ ok: false, error_code: "MEMBERSHIP_LOOKUP_FAILED" }, 500);
+  }
+  if (!membership || !["admin", "editor"].includes(membership.role)) {
+    return json({ ok: false, error_code: "CLIENT_FORBIDDEN" }, 403);
+  }
+
+  const enrichedRows = await resolvePostalOnly(body.rows);
+  const prepared = prepareImport(enrichedRows, MUNICIPALITY_INDEX);
+  const { data: latest, error: latestError } = await userClient
+    .from("dashboard_network_unit_imports").select("id").eq("client_id", client.id)
+    .eq("status", "success").order("completed_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
+  if (latestError) return json({ ok: false, error_code: "SNAPSHOT_LOOKUP_FAILED" }, 500);
+  const currentId = latest?.id ?? null;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify({ rows: body.rows, units: prepared.units, currentId })));
+  const previewHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  const located = prepared.units.filter(unit => unit.geography_status === "resolved");
+  const distribution = Object.entries(located.reduce<Record<string, number>>((acc, unit) => {
+    acc[unit.state] = (acc[unit.state] ?? 0) + 1; return acc;
+  }, {})).map(([state, count]) => ({ state, count }));
   const common = {
     client_slug: clientSlug,
     filename,
@@ -136,6 +187,12 @@ Deno.serve(async (req: Request) => {
     summary: prepared.summary,
     errors: prepared.errors,
     geography: GEOGRAPHY_SOURCE,
+    preview_hash: previewHash,
+    current_import_id: currentId,
+    distribution,
+    resolved_rows: located.length,
+    total_cities: new Set(located.map(unit => unit.municipality_ibge_code)).size,
+    total_states: distribution.length,
   };
 
   if (dryRun) {
@@ -147,6 +204,11 @@ Deno.serve(async (req: Request) => {
       snapshot_replaced: false,
       ...common,
     }, prepared.ok ? 200 : 422);
+  }
+
+  if (!prepared.ok) return json({ ok: false, error_code: primaryErrorCode(prepared), database_write_performed: false, ...common }, 422);
+  if (body.preview_hash !== previewHash || body.expected_import_id !== currentId) {
+    return json({ ok: false, error_code: "STALE_PREVIEW", database_write_performed: false }, 409);
   }
 
   const admin = createClient(supabaseUrl, serviceKey, {
@@ -194,14 +256,16 @@ Deno.serve(async (req: Request) => {
   }
 
   const { data: replaceResult, error: replaceError } = await admin.rpc(
-    "replace_dashboard_network_units",
+    "replace_dashboard_network_locations",
     {
       p_import_id: importRow.id,
+      p_expected_import_id: currentId,
       p_units: prepared.units,
     },
   );
 
   if (replaceError) {
+    const stale = replaceError.message?.includes("STALE_PREVIEW") === true;
     await admin
       .from("dashboard_network_unit_imports")
       .update({
@@ -220,12 +284,12 @@ Deno.serve(async (req: Request) => {
     return json({
       ok: false,
       status: "failed",
-      error_code: "SNAPSHOT_REPLACE_FAILED",
+      error_code: stale ? "STALE_PREVIEW" : "SNAPSHOT_REPLACE_FAILED",
       import_id: importRow.id,
       database_write_performed: true,
       snapshot_replaced: false,
       ...common,
-    }, 500);
+    }, stale ? 409 : 500);
   }
 
   return json({
@@ -238,4 +302,6 @@ Deno.serve(async (req: Request) => {
     replace_result: replaceResult,
     ...common,
   });
-});
+}
+
+if (import.meta.main) Deno.serve(handleRequest);

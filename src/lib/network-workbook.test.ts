@@ -35,18 +35,18 @@ describe("parseUnitsWorkbook", () => {
     expect(parsed.sheetName).toBe("Lojas");
     expect(parsed.rows).toHaveLength(3);
     expect(parsed.rows[0]).toEqual({
-      unit_name: "ACQUA GALLERIA",
-      neighborhood: "Fazenda São Quirino",
+      unit_name: "",
+      neighborhood: "",
       city: "Campinas",
       state: "SP",
       postal_code: "13091-702",
     });
     // Acentos sobrevivem à ida e volta pelo arquivo.
-    expect(parsed.rows[1].unit_name).toBe("EDIFÍCIO AURORA");
+    expect(parsed.rows[1].unit_name).toBe("");
   });
 
   it("recusa a extensão errada antes de tentar ler o arquivo", async () => {
-    const file = new File(["unidade,bairro"], "base.csv", { type: "text/csv" });
+    const file = new File(["unidade,bairro"], "base.txt", { type: "text/plain" });
     await expect(parseUnitsWorkbook(file)).rejects.toThrowError(WorkbookError);
     await expect(parseUnitsWorkbook(file)).rejects.toThrow(/Formato não aceito/);
   });

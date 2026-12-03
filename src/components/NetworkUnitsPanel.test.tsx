@@ -36,8 +36,9 @@ vi.mock("../lib/network-import", async () => {
 const { NetworkUnitsPanel } = await import("./NetworkUnitsPanel");
 const { WorkbookError } = await import("../lib/network-import");
 
+const makeUnits = (n: number, cities: number) => Array.from({length:n},(_,i) => ({id:i+1,source_row_number:i+2,unit_name:"",neighborhood:"",city:"Campinas",state:"SP",postal_code:"",normalized_city:"campinas",normalized_state:"SP",municipality_ibge_code:i%cities,municipality_name:"Campinas",latitude:-22,longitude:-47,geography_status:"resolved" as const}));
 const snapshot: NetworkUnitsSnapshot = {
-  units: [],
+  units: makeUnits(101, 23),
   cities: [],
   summary: {
     total_units: 101,
@@ -100,8 +101,8 @@ describe("estado atual da base", () => {
 
     await waitFor(() => expect(screen.getByText("101")).not.toBeNull());
     expect(screen.getByText("23")).not.toBeNull();
-    expect(screen.getByText("unidades")).not.toBeNull();
-    expect(screen.getByText("cidades")).not.toBeNull();
+    expect(screen.getByText("localizações")).not.toBeNull();
+    expect(screen.getByText("municípios")).not.toBeNull();
     expect(screen.getByText("Relatorio Lojas CEPs - Setembro 2026.xlsx")).not.toBeNull();
     // 25/09/2026 15:40 em America/Sao_Paulo (12:40 UTC-3 → o horário salvo é UTC).
     expect(screen.getByText(/25\/09\/2026/)).not.toBeNull();
@@ -115,11 +116,11 @@ describe("estado atual da base", () => {
 
   it("mostra as cidades não localizadas quando existem", async () => {
     rpc.mockResolvedValue({
-      data: { ...snapshot, summary: { ...snapshot.summary, unresolved_cities: 2 } }, error: null,
+      data: { ...snapshot, units: snapshot.units.map((unit, index) => index < 2 ? { ...unit, geography_status: "unresolved" } : unit) }, error: null,
     });
     render(<NetworkUnitsPanel />, { wrapper });
-    await waitFor(() => expect(screen.getByText("Sem localização")).not.toBeNull());
-    expect(screen.getByText("2 cidades")).not.toBeNull();
+    await waitFor(() => expect(screen.getByText("pendentes")).not.toBeNull());
+    expect(screen.getByText("2")).not.toBeNull();
   });
 });
 
@@ -127,7 +128,7 @@ describe("seleção do arquivo", () => {
   it("só aceita xlsx e xls no input", async () => {
     render(<NetworkUnitsPanel />, { wrapper });
     const input = document.getElementById("network-units-file") as HTMLInputElement;
-    expect(input.getAttribute("accept")).toBe(".xlsx,.xls");
+    expect(input.getAttribute("accept")).toBe(".xlsx,.xls,.csv");
     expect(input.type).toBe("file");
     // Rótulo associado ao input: o seletor é acessível por teclado.
     const label = document.querySelector('label[for="network-units-file"]');
@@ -181,10 +182,7 @@ describe("validação em duas etapas", () => {
     const preview = container.querySelector(".units-preview")!.textContent ?? "";
     expect(preview).toContain("Relatorio Lojas CEPs - Setembro 2026.xlsx");
     expect(preview).toMatch(/102\s*linhas encontradas/);
-    expect(preview).toMatch(/101\s*unidades válidas/);
-    expect(preview).toMatch(/1\s*duplicata ignorada/);
-    expect(preview).toMatch(/0\s*linhas não puderam ser importadas/);
-    expect(preview).toMatch(/0\s*cidades não localizadas/);
+    expect(preview).toMatch(/0\s*localizações pendentes/);
   });
 
   it("cancelar descarta a validação sem gravar nada", async () => {
@@ -290,7 +288,7 @@ describe("confirmação da importação", () => {
     invoke.mockResolvedValueOnce({ data: importOk, error: null });
     rpc.mockResolvedValueOnce({ data: snapshot, error: null });
     rpc.mockResolvedValue({
-      data: { ...snapshot, summary: { ...snapshot.summary, total_units: 140, total_cities: 31 } },
+      data: { ...snapshot, units: makeUnits(140, 31), summary: { ...snapshot.summary, total_units: 140, total_cities: 31 } },
       error: null,
     });
 

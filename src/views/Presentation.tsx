@@ -128,7 +128,7 @@ function ExecutiveSlide({ data }: { data: DashboardData }) {
           <Kpi label="Custo por lead" value={data.all.current.cpl} previous={data.all.previous.cpl} format={money} accent="green" lowerIsBetter />
           <Kpi label="Novos seguidores" value={organicAvailable ? data.instagram.current.new_followers + data.facebook.current.new_followers : null} previous={organicAvailable && data.organicPrevRows?.length ? data.instagram.previous.new_followers + data.facebook.previous.new_followers : null} format={integer} accent="violet" hideDelta={!organicAvailable} foot={organicAvailable ? undefined : "Integração orgânica pendente"} />
         </div>
-        <section className="panel hero" style={{ minHeight: 0 }}>{network.data && network.data.cities.length > 0 && <NetworkMap cities={network.data.cities} />}<div className="hero-copy"><span className="eyebrow"><i style={{ background: "var(--red)" }} />Rede em expansão</span><h2>Onde a Maria Gasolina já está</h2></div></section>
+        <section className="panel hero" style={{ minHeight: 0 }}>{network.data && network.data.cities.length > 0 && <NetworkMap cities={network.data.cities} />}<div className="hero-copy"><span className="eyebrow"><i style={{ background: "var(--red)" }} />Base geográfica</span><h2>Localizações cadastradas</h2></div></section>
       </div>
 
     </div>

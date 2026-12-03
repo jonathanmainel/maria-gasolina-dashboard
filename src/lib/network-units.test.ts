@@ -201,9 +201,9 @@ describe("toMapCities", () => {
 
 describe("unitCountLabel", () => {
   it("usa singular só para uma unidade", () => {
-    expect(unitCountLabel(1)).toBe("1 unidade");
-    expect(unitCountLabel(0)).toBe("0 unidades");
-    expect(unitCountLabel(2)).toBe("2 unidades");
-    expect(unitCountLabel(38)).toBe("38 unidades");
+    expect(unitCountLabel(1)).toBe("1 localização");
+    expect(unitCountLabel(0)).toBe("0 localizações");
+    expect(unitCountLabel(2)).toBe("2 localizações");
+    expect(unitCountLabel(38)).toBe("38 localizações");
   });
 });

@@ -31,6 +31,7 @@
     "@types/three": "^0.186.0",
     "@vitejs/plugin-react": "5.0.4",
     "date-fns": "^4.4.0",
+    "exceljs": "4.4.0",
     "lucide-react": "^1.43.0",
     "motion": "^13.3.0",
     "react": "19.2.0",

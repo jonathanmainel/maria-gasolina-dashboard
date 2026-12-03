@@ -42,13 +42,15 @@ export function normalizeSnapshot(raw: unknown): NetworkUnitsSnapshot {
   const source = (raw ?? {}) as Partial<NetworkUnitsSnapshot>;
   const summary = (source.summary ?? {}) as Partial<NetworkUnitsSummary>;
   const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+  const units = Array.isArray(source.units) ? source.units : [];
+  const resolved = units.filter(unit => unit.geography_status === "resolved");
   return {
-    units: Array.isArray(source.units) ? source.units : [],
+    units,
     cities: Array.isArray(source.cities) ? source.cities : [],
     summary: {
       total_units: count(summary.total_units),
-      total_cities: count(summary.total_cities),
-      unresolved_cities: count(summary.unresolved_cities),
+      total_cities: units.length ? new Set(resolved.map(unit => unit.municipality_ibge_code)).size : count(summary.total_cities),
+      unresolved_cities: units.length ? units.length - resolved.length : count(summary.unresolved_cities),
       last_import_at: summary.last_import_at ?? null,
       last_import: summary.last_import ?? null,
     },
@@ -68,12 +70,12 @@ export async function getNetworkUnits(): Promise<NetworkUnitsSnapshot> {
 
 /** "38 unidades", "1 unidade" — a regra de singular usada no mapa e na leitura acessível. */
 export function unitCountLabel(count: number): string {
-  return `${count} ${count === 1 ? "unidade" : "unidades"}`;
+  return `${count} ${count === 1 ? "localização" : "localizações"}`;
 }
 
 /** UFs distintas com operação, derivadas das cidades recebidas. */
 export function networkStateCount(cities: NetworkCity[]): number {
-  return new Set(cities.map((city) => city.state)).size;
+  return new Set(cities.filter(city => city.resolved).map((city) => city.state)).size;
 }
 
 const isHeadquarters = (city: NetworkCity, hq: { city: string; state: string }) =>

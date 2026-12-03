@@ -37,9 +37,8 @@ describe('permissoes de Metas e Configuracoes',()=>{
  it.each(['editor','admin'] as const)('%s pode editar e enviar metas quando liberado',async role=>{
   render(<SettingsView {...props} access={resolveCommercialAccess(role,true)} />);
   expect(screen.getAllByRole('button',{name:'Editar dados'})).toHaveLength(2);
-  expect(NETWORK_UNITS_IMPORT_READY).toBe(false);
-  expect(screen.getByLabelText('Planilha de unidades').matches(':disabled')).toBe(true);
-  expect(screen.getByText('Importação de unidades indisponível até a homologação específica deste serviço.')).not.toBeNull();
+  expect(NETWORK_UNITS_IMPORT_READY).toBe(true);
+  expect(screen.getByLabelText('Planilha de unidades').matches(':disabled')).toBe(false);
   fireEvent.click(screen.getAllByRole('button',{name:'Editar dados'})[0]);
   fireEvent.change(screen.getByLabelText('Verba mensal total de mídia'),{target:{value:'12345'}});
   fireEvent.click(screen.getByRole('button',{name:'Salvar metas'}));
