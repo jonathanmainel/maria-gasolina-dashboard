@@ -853,7 +853,7 @@ tbody tr:hover { background: var(--surface-2); }
 /* Bloco compacto: o resumo da base, o seletor e o resultado da validação cabem
    na coluna estreita de Metas e ajustes sem virar tabela nem card vazio. */
 .units-current { display: grid; gap: 12px; }
-.units-figures { display: flex; gap: 10px; }
+.units-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .units-figures > div { flex: 1 1 0; min-width: 0; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); }
 .units-figures strong { display: block; font-size: 20px; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .units-figures small { display: block; margin-top: 1px; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; font-weight: 800; }

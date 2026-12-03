@@ -15,6 +15,7 @@ export function NetworkMap({ cities }: { cities: NetworkCity[] }) {
   const byState = useMemo(() => {
     const groups = new Map<string, NetworkCity[]>();
     for (const city of cities) {
+      if (!city.resolved) continue;
       const uf = city.state.trim().toUpperCase();
       if (!stateNames[uf] || city.unit_count <= 0) continue;
       groups.set(uf, [...(groups.get(uf) ?? []), city]);
@@ -37,11 +38,11 @@ export function NetworkMap({ cities }: { cities: NetworkCity[] }) {
       })}
       <circle cx={geography.headquarters[0]} cy={geography.headquarters[1]} r="4.5" className="network-map-headquarters" pointerEvents="none" />
     </svg>
-    {selected && <div className="map-tip network-map-tip" role="region" aria-label={`Unidades em ${stateNames[selected]}`}>
+    {selected && <div className="map-tip network-map-tip" role="region" aria-label={`Localizações em ${stateNames[selected]}`}>
       <div className="network-map-tip-head"><strong>{stateNames[selected]}</strong><button type="button" onClick={() => setSelected(null)} aria-label="Fechar detalhes do estado">×</button></div>
       <span>{unitCountLabel(total)} · {selectedCities.length} {selectedCities.length === 1 ? "município" : "municípios"}</span>
       {selectedCities.length ? <ul tabIndex={0} aria-label={`Municípios em ${stateNames[selected]}`}>{selectedCities.map((city) => <li key={`${city.state}-${city.normalized_city}`}><span>{city.city}</span><b>{unitCountLabel(city.unit_count)}</b></li>)}</ul>
-        : <p>Nenhuma unidade cadastrada.</p>}
+        : <p>Nenhuma localização identificada.</p>}
       {selectedCities.length > 7 && <small className="network-map-scroll-hint">Role para consultar todos os municípios.</small>}
     </div>}
   </div>;

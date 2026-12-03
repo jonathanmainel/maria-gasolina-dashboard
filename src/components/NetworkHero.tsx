@@ -24,8 +24,8 @@ function HeroCopy() {
   return (
     <div className="hero-copy">
       <span className="eyebrow"><i style={{ background: "var(--red)" }} />Rede em expansão</span>
-      <h2>Onde a Maria Gasolina já está</h2>
-      <p>Presença atual da rede pelo Brasil. Selecione um estado para consultar os municípios e suas unidades.</p>
+      <h2>Localizações cadastradas</h2>
+      <p>Selecione um estado para consultar municípios e localizações identificadas.</p>
     </div>
   );
 }
@@ -76,19 +76,19 @@ export function NetworkHero() {
       {empty ? (
         <div className="hero-unavailable" role="status">
           <MapPinOff size={20} />
-          <strong>Nenhuma unidade importada ainda.</strong>
+          <strong>Nenhuma localização importada ainda.</strong>
           <span>Envie a planilha da base em Metas e ajustes para o mapa aparecer aqui.</span>
         </div>
       ) : (
         <>
           <div className="hero-stats">
-            <div className="hero-stat"><small>Unidades</small><strong><AnimatedNumber value={summary.total_units} format={integer} /></strong></div>
+            <div className="hero-stat"><small>Localizações cadastradas</small><strong><AnimatedNumber value={summary.total_units} format={integer} /></strong></div>
             <div className="hero-stat"><small>Cidades</small><strong><AnimatedNumber value={summary.total_cities} format={integer} /></strong></div>
             <div className="hero-stat"><small>Estados</small><strong><AnimatedNumber value={stateCount} format={integer} /></strong></div>
           </div>
           <div className="hero-legend">
             <span><i style={{ background: "var(--gold)" }} />Sede</span>
-            <span><i style={{ background: "var(--red)" }} />Unidades</span>
+            <span><i style={{ background: "var(--red)" }} />Localizações</span>
           </div>
           {/* A lista também comunica a sede sem depender da cor do marcador. */}
           <ul className="sr-only">
@@ -102,8 +102,8 @@ export function NetworkHero() {
             {summary.unresolved_cities > 0 && (
               <li>
                 {summary.unresolved_cities === 1
-                  ? "1 cidade sem localização no mapa."
-                  : `${summary.unresolved_cities} cidades sem localização no mapa.`}
+                  ? "1 localização pendente no mapa."
+                  : `${summary.unresolved_cities} localizações pendentes no mapa.`}
               </li>
             )}
           </ul>

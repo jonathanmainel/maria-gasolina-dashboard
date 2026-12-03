@@ -22,14 +22,14 @@ beforeEach(() => {
 
 describe("formatos aceitos", () => {
   it("aceita xlsx e xls", () => {
-    expect(ACCEPTED_EXTENSIONS).toEqual([".xlsx", ".xls"]);
+    expect(ACCEPTED_EXTENSIONS).toEqual([".xlsx", ".xls", ".csv"]);
     expect(hasAcceptedExtension("Relatorio Lojas CEPs - Setembro 2026.xlsx")).toBe(true);
     expect(hasAcceptedExtension("base.xls")).toBe(true);
     expect(hasAcceptedExtension("BASE.XLSX")).toBe(true);
   });
 
   it("recusa qualquer outro formato", () => {
-    for (const name of ["base.csv", "base.numbers", "base.pdf", "base.xlsx.exe", "base"]) {
+    for (const name of ["base.numbers", "base.pdf", "base.xlsx.exe", "base"]) {
       expect(hasAcceptedExtension(name)).toBe(false);
     }
   });
@@ -63,8 +63,8 @@ describe("rowsFromGrid", () => {
       ["ACQUA GALLERIA", "Fazenda São Quirino", "Campinas", "SP", "13091-702"],
     ));
     expect(rows).toEqual([{
-      unit_name: "ACQUA GALLERIA",
-      neighborhood: "Fazenda São Quirino",
+      unit_name: "",
+      neighborhood: "",
       city: "Campinas",
       state: "SP",
       postal_code: "13091-702",
@@ -88,7 +88,7 @@ describe("rowsFromGrid", () => {
       ["13091-702", "SP", "Campinas", "Cambuí", "UNIDADE B", "qualquer coisa"],
     ]);
     expect(rows[0]).toEqual({
-      unit_name: "UNIDADE B", neighborhood: "Cambuí", city: "Campinas", state: "SP", postal_code: "13091-702",
+      unit_name: "", neighborhood: "", city: "Campinas", state: "SP", postal_code: "13091-702",
     });
     expect(ignoredHeaders).toEqual(["Observações"]);
   });
@@ -116,16 +116,8 @@ describe("rowsFromGrid", () => {
     expect(rows[0].neighborhood).toBe("");
   });
 
-  it("recusa planilha sem as colunas obrigatórias, dizendo quais faltam", () => {
-    try {
-      rowsFromGrid([["Cidade", "UF"], ["Campinas", "SP"]]);
-      expect.unreachable("deveria ter recusado");
-    } catch (error) {
-      expect(error).toBeInstanceOf(WorkbookError);
-      expect((error as InstanceType<typeof WorkbookError>).code).toBe("MISSING_COLUMNS");
-      expect((error as InstanceType<typeof WorkbookError>).missing).toEqual(["unit_name", "neighborhood", "postal_code"]);
-      expect((error as Error).message).toContain("Unidade / Condomínio");
-    }
+  it("aceita cidade e UF sem colunas adicionais", () => {
+    expect(rowsFromGrid([["Cidade", "UF"], ["Campinas", "SP"]]).rows).toHaveLength(1);
   });
 
   it("recusa planilha que é outro relatório", () => {
