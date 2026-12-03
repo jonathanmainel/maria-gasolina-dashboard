@@ -17,6 +17,17 @@ begin
   if (select count(*) from public.dashboard_network_units where client_id=c)<>2 then raise exception 'stale damaged snapshot'; end if;
   perform public.replace_dashboard_network_locations(i2,i1,jsonb_set(data,'{0,postal_code}','"99999-999"'::jsonb));
   if (select jsonb_array_length(rows) from public.dashboard_network_unit_backups where replaced_by_import_id=i2)<>2 then raise exception 'backup missing'; end if;
+  insert into public.dashboard_network_unit_imports(client_id,filename,status,total_rows,valid_rows,duplicate_rows,invalid_rows,unresolved_cities,created_by,geography_source,geography_source_commit,geography_source_checksum)
+    values(c,'failure.csv','processing',2,2,0,0,0,uid,'test',repeat('a',40),repeat('A',64)) returning id into i3;
+  begin
+    perform public.replace_dashboard_network_locations(i3,i2,jsonb_set(data,'{0,geography_status}','"bad"'::jsonb));
+    raise exception 'invalid write accepted';
+  exception when check_violation then null; end;
+  if (select count(*) from public.dashboard_network_units where client_id=c)<>2
+     or not exists(select 1 from public.dashboard_network_units where client_id=c and postal_code='99999-999')
+     or exists(select 1 from public.dashboard_network_unit_backups where replaced_by_import_id=i3) then
+    raise exception 'failed write did not roll back';
+  end if;
   update public.dashboard_client_users set role='admin' where client_id=c and user_id=uid;
   perform public.restore_dashboard_network_locations((select id from public.dashboard_network_unit_backups where replaced_by_import_id=i2),i2,uid);
   if (select count(*) from public.dashboard_network_units where client_id=c)<>2 or exists(select 1 from public.dashboard_network_units where client_id=c and postal_code<>'' ) then raise exception 'restore failed'; end if;
