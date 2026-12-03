@@ -1,6 +1,6 @@
 begin;
 do $$
-declare c bigint := -987654321; uid uuid; i1 bigint; i2 bigint; i3 bigint;
+declare c bigint := -987654321; uid uuid; i1 bigint; i2 bigint; i3 bigint; snapshot jsonb;
   data jsonb := '[{"source_row_number":2,"unit_name":"","neighborhood":"","city":"Campinas","state":"SP","postal_code":"","normalized_unit_name":"","normalized_neighborhood":"","normalized_city":"campinas","normalized_state":"SP","normalized_postal_code":"","municipality_ibge_code":3509502,"municipality_name":"Campinas","latitude":-22.9,"longitude":-47.0,"geography_status":"resolved"},{"source_row_number":3,"unit_name":"","neighborhood":"","city":"Campinas","state":"SP","postal_code":"","normalized_unit_name":"","normalized_neighborhood":"","normalized_city":"campinas","normalized_state":"SP","normalized_postal_code":"","municipality_ibge_code":3509502,"municipality_name":"Campinas","latitude":-22.9,"longitude":-47.0,"geography_status":"resolved"}]'::jsonb;
 begin
   select id into uid from auth.users limit 1;
@@ -32,6 +32,13 @@ begin
   perform public.restore_dashboard_network_locations((select id from public.dashboard_network_unit_backups where replaced_by_import_id=i2),i2,uid);
   if (select count(*) from public.dashboard_network_units where client_id=c)<>2 or exists(select 1 from public.dashboard_network_units where client_id=c and postal_code<>'' ) then raise exception 'restore failed'; end if;
   select id into i2 from public.dashboard_network_unit_imports where client_id=c and status='success' order by completed_at desc,id desc limit 1;
+  update public.dashboard_network_units set geography_status='unresolved', municipality_ibge_code=null, municipality_name=null, latitude=null, longitude=null where client_id=c and source_row_number=3;
+  perform set_config('request.jwt.claim.sub',uid::text,true);
+  snapshot:=public.get_dashboard_network_units('codex-network-test');
+  if (snapshot->'summary'->>'total_units')::integer<>2 or (snapshot->'summary'->>'unresolved_cities')::integer<>1
+    or jsonb_array_length(snapshot->'cities')<>1 or (snapshot->'cities'->0->>'unit_count')::integer<>1 then
+    raise exception 'pending row hid or inflated resolved municipality';
+  end if;
   update public.dashboard_client_users set role='viewer' where client_id=c and user_id=uid;
   insert into public.dashboard_network_unit_imports(client_id,filename,status,total_rows,valid_rows,duplicate_rows,invalid_rows,unresolved_cities,created_by,geography_source,geography_source_commit,geography_source_checksum)
     values(c,'viewer.csv','processing',2,2,0,0,0,uid,'test',repeat('a',40),repeat('A',64)) returning id into i3;
